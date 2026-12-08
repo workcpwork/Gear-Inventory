@@ -135,10 +135,18 @@ video{width:100%;max-width:360px;border-radius:10px;background:#000}
 <div id="feedback" class="hide" role="status" aria-live="polite" aria-atomic="true"></div>
 <div class="w">
 
-<div id="folder" class="card hide" style="max-width:520px;margin:40px auto">
- <h1>Gear Inventory</h1><p class="sub" id="fm">Choose the shared folder that holds the inventory workbook.</p>
- <div class="row"><button class="b p hide" id="fresume"></button><button class="b" id="fpick">Choose folder</button></div>
- <p class="sub" style="margin-top:12px">The first time, pick the shared OneDrive folder everyone uses. The page keeps its data in <b>Gear Inventory.xlsx</b> in that folder (it is created if it isn’t there). Your browser will ask permission to edit that folder. That is normal.</p>
+<div id="folder" class="card hide" style="max-width:560px;margin:40px auto">
+ <h1>Gear Inventory</h1><p class="sub" id="fm"></p>
+ <div class="row"><button class="b p hide" id="fpick">Sign in</button></div>
+ <div id="cfgform" class="hide" style="margin-top:12px">
+  <p class="sub">First time on this computer: enter the details for your company’s SharePoint. They are kept in this browser only, not in the page.</p>
+  <div class="row" style="margin-bottom:6px"><input id="c_client" placeholder="Application (client) ID" style="flex:1;min-width:240px" autocomplete="off"></div>
+  <div class="row" style="margin-bottom:6px"><input id="c_tenant" placeholder="Directory (tenant) ID" style="flex:1;min-width:240px" autocomplete="off"></div>
+  <div class="row" style="margin-bottom:6px"><input id="c_site" placeholder="SharePoint site address, e.g. https://yourcompany.sharepoint.com/sites/Team" style="flex:1;min-width:240px" autocomplete="off"></div>
+  <div class="row" style="margin-bottom:6px"><input id="c_lib" placeholder="Library name" value="Documents" style="flex:1;min-width:140px"><input id="c_folder" placeholder="Folder in the library" value="Gear Inventory" style="flex:1;min-width:140px"></div>
+  <div class="row"><button class="b p" id="cfgsave">Save and continue</button><button class="b" id="cfglink">Copy setup link for a colleague</button></div>
+ </div>
+ <div class="row" style="margin-top:10px"><button class="b hide" id="cfgchg">Change setup details</button></div>
 </div>
 <div id="gate" class="card hide" style="max-width:380px;margin:40px auto">
  <h1>Gear Inventory</h1><p class="sub" id="gm">Enter the PIN to continue.</p>
@@ -216,6 +224,19 @@ video{width:100%;max-width:360px;border-radius:10px;background:#000}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@2.38.3/lib/msal-browser.min.js"></script>
+<script>
+/* ==== EDIT THIS ONCE, BEFORE UPLOADING ====
+   Paste your details between the quote marks. When all three of the first lines are filled in, nobody is ever asked for them.
+   (They are not passwords. Without a company login nobody can read or change the data.) */
+var DEFAULTS={
+ clientId:'',   // Application (client) ID
+ tenantId:'',   // Directory (tenant) ID
+ siteUrl:'',    // SharePoint site address, e.g. https://yourcompany.sharepoint.com/sites/Team
+ library:'Documents',
+ folder:'Gear Inventory'
+};
+</script>
 <script>
 var Core=(function(){
 var DB = {sheets: {}, dirty: false, pending: []};
@@ -596,10 +617,10 @@ function saveMaintenancePdf_(id, kind, attachment) {
   if (!attachment || !attachment.data) throw new Error('PDF attachment is empty.');
   var safeName = String(attachment.name || 'document.pdf').replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 100);
   if (!/\.pdf$/i.test(safeName)) throw new Error('Only PDF files are accepted.');
-  if (String(attachment.data).length > 6 * 1024 * 1024) throw new Error('PDF is too large (maximum 4 MB).');
+  if (String(attachment.data).length > 6 * 1024 * 1024) throw new Error('PDF is too large (maximum 3.5 MB).');
   var bin = atob(String(attachment.data)), bytes = new Uint8Array(bin.length), i;
   for (i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  if (bytes.length > 4 * 1024 * 1024) throw new Error('PDF is too large (maximum 4 MB).');
+  if (bytes.length > 3.5 * 1024 * 1024) throw new Error('PDF is too large (maximum 3.5 MB).');
   if (bytes.length < 5 || bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70 || bytes[4] !== 45) {
     throw new Error('The attachment is not a valid PDF.');
   }
@@ -1448,47 +1469,87 @@ return {
 <script>
 
 var Backend=(function(){
- var FILE='Gear Inventory.xlsx',root=null,fileH=null,lastMod=-1,queue=Promise.resolve(),saved=null;
- function idb(){return new Promise(function(res,rej){var q=indexedDB.open('gear-inventory',1);q.onupgradeneeded=function(){q.result.createObjectStore('kv')};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}
- function kv(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=function(){res(r&&r.result)};t.onerror=function(){rej(t.error)}})})}
- async function reload(){
-  var f=await fileH.getFile();
-  if(f.size===0){Core.initEmpty();await writeDb();return}
-  var buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:'array'}),map={};
+ var G='https://graph.microsoft.com/v1.0',SC=['User.Read','Files.ReadWrite.All','Sites.ReadWrite.All'];
+ var FILE='Gear Inventory.xlsx',KEY='gear-sp-config',XLS='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ var app=null,account=null,driveId='',folderPath='',lastTag='',queue=Promise.resolve();
+ function conf(){var d=window.DEFAULTS;if(d&&d.clientId&&d.tenantId&&d.siteUrl)return d;try{var c=JSON.parse(localStorage.getItem(KEY)||'null');return c&&c.clientId&&c.tenantId&&c.siteUrl?c:null}catch(e){return null}}
+ function enc(p){return p.split('/').map(encodeURIComponent).join('/')}
+ function retryErr(m){var e=new Error(m);e.retry=true;return e}
+ async function bad(r,what){
+  var t='';try{t=await r.text()}catch(x){}
+  if(r.status===401||r.status===403)return new Error('Microsoft refused access ('+what+'). Check you have edit permission on the SharePoint folder, or ask IT to approve the app. '+t.slice(0,160));
+  if(r.status===404)return new Error('Not found ('+what+'). Check the SharePoint site address, library and folder in the setup details.');
+  return new Error('SharePoint error '+r.status+' ('+what+'). '+t.slice(0,160))}
+ async function token(){
+  try{return (await app.acquireTokenSilent({scopes:SC,account:account})).accessToken}
+  catch(e){await app.acquireTokenRedirect({scopes:SC,account:account});return new Promise(function(){})}}
+ async function api(path,opt){
+  var t=await token();opt=opt||{};opt.headers=Object.assign({Authorization:'Bearer '+t},opt.headers||{});
+  try{return await fetch(path.indexOf('http')===0?path:G+path,opt)}catch(e){throw retryErr('Network problem: '+((e&&e.message)||e))}}
+ function item(name,sub){var p=(folderPath?folderPath+'/':'')+(sub?sub+'/':'')+name;return '/drives/'+driveId+'/root:/'+enc(p)}
+ async function getMeta(){var r=await api(item(FILE));if(r.status===404)return null;if(!r.ok)throw await bad(r,'reading file details');return r.json()}
+ async function reload(meta){
+  var r=await api(item(FILE)+':/content');if(!r.ok)throw await bad(r,'reading the workbook');
+  var buf=await r.arrayBuffer(),wb=XLSX.read(buf,{type:'array'}),map={};
   wb.SheetNames.forEach(function(n){map[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})});
-  Core.setSheets(map);lastMod=f.lastModified}
+  Core.setSheets(map);lastTag=meta.eTag}
  async function writeDb(){
-  try{
-   var pend=Core.takePending();
-   if(pend.length){var dir=await root.getDirectoryHandle('Maintenance PDFs',{create:true});
-    for(var i=0;i<pend.length;i++){var ph=await dir.getFileHandle(pend[i].name,{create:true}),pw=await ph.createWritable();await pw.write(pend[i].bytes);await pw.close()}}
-   var aoa=Core.toAoa(),wb=XLSX.utils.book_new();
-   Object.keys(aoa).forEach(function(n){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa[n]),n.slice(0,31))});
-   var out=XLSX.write(wb,{type:'array',bookType:'xlsx'}),w=await fileH.createWritable();
-   await w.write(out);await w.close();
-   var f=await fileH.getFile();lastMod=f.lastModified;Core.clearDirty()
-  }catch(e){var w=new Error('Could not save to the workbook. If it is open in Excel, close it and try again. ('+((e&&e.message)||e)+')');w.retry=true;throw w}}
+  var pend=Core.takePending(),i,r;
+  for(i=0;i<pend.length;i++){
+   r=await api(item(pend[i].name,'Maintenance PDFs')+':/content',{method:'PUT',headers:{'Content-Type':'application/pdf'},body:pend[i].bytes});
+   if(!r.ok)throw await bad(r,'saving the PDF')}
+  var aoa=Core.toAoa(),wb=XLSX.utils.book_new();
+  Object.keys(aoa).forEach(function(n){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa[n]),n.slice(0,31))});
+  var out=XLSX.write(wb,{type:'array',bookType:'xlsx'}),hd={'Content-Type':XLS};
+  if(lastTag)hd['If-Match']=lastTag;
+  r=await api(item(FILE)+':/content',{method:'PUT',headers:hd,body:out});
+  if(r.status===412)throw retryErr('Someone else saved at the same moment.');
+  if(r.status===423||r.status===429||r.status>=500)throw retryErr('The workbook is busy or locked.');
+  if(!r.ok)throw await bad(r,'saving the workbook');
+  var j=await r.json();lastTag=j.eTag;Core.clearDirty()}
  return {
-  loadSaved:function(){return kv('readonly',function(s){return s.get('dir')}).then(function(h){saved=h||null;return saved}).catch(function(){return null})},
-  saveHandle:function(h){return kv('readwrite',function(s){return s.put(h,'dir')}).catch(function(){})},
-  connect:async function(h){root=h;fileH=await h.getFileHandle(FILE,{create:true});lastMod=-1;await reload()},
+  conf:conf,
+  save:function(c){localStorage.setItem(KEY,JSON.stringify(c))},
+  fromHash:function(){
+   try{if(/^#cfg=/.test(location.hash)){var c=JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(5)))));
+    if(c&&c.clientId&&c.tenantId&&c.siteUrl)localStorage.setItem(KEY,JSON.stringify(c));
+    history.replaceState(null,'',location.pathname+location.search)}}catch(e){}},
+  init:async function(){
+   var c=conf();
+   app=new msal.PublicClientApplication({auth:{clientId:c.clientId,authority:'https://login.microsoftonline.com/'+c.tenantId,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
+   if(app.initialize)await app.initialize();
+   var r=await app.handleRedirectPromise();
+   account=(r&&r.account)||app.getAllAccounts()[0]||null;
+   if(account)app.setActiveAccount(account);
+   return !!account},
+  signIn:function(){return app.loginRedirect({scopes:SC})},
+  connect:async function(){
+   var c=conf(),u=new URL(c.siteUrl),sp=u.pathname.replace(/\/+$/,''),r,site,d,lib=(c.library||'Documents').toLowerCase();
+   r=await api('/sites/'+u.hostname+':'+sp);if(!r.ok)throw await bad(r,'finding the site');
+   site=await r.json();
+   r=await api('/sites/'+site.id+'/drives');if(!r.ok)throw await bad(r,'finding the library');
+   var list=(await r.json()).value||[];
+   d=list.filter(function(x){return String(x.name).toLowerCase()===lib})[0];
+   if(!d&&lib==='documents'){r=await api('/sites/'+site.id+'/drive');if(r.ok)d=await r.json()}
+   if(!d)throw new Error('Could not find the library “'+(c.library||'Documents')+'” on that site.');
+   driveId=d.id;folderPath=String(c.folder===undefined?'Gear Inventory':c.folder).replace(/^\/+|\/+$/g,'');lastTag='';
+   var meta=await getMeta();
+   if(!meta){Core.initEmpty();await writeDb()}else await reload(meta)},
   onWait:null,
   run:function(fn,args){
    var self=this;
    var p=queue.then(async function(){
     for(var att=0;;att++){
      try{
-      var f=await fileH.getFile();
-      if(f.lastModified!==lastMod)await reload();
+      var meta=await getMeta();
+      if(!meta){lastTag='';Core.initEmpty();await writeDb()}
+      else if(meta.eTag!==lastTag)await reload(meta);
       var a=Core.api[fn];if(!a)throw new Error('Unknown action '+fn);
       var res=a.apply(null,args);
-      if(Core.isDirty()){
-       var f2=await fileH.getFile();
-       if(f2.lastModified!==lastMod){var c=new Error('Someone else saved at the same moment.');c.retry=true;throw c}
-       await writeDb()}
+      if(Core.isDirty())await writeDb();
       return res
      }catch(e){
-      lastMod=-1;
+      lastTag='';
       if(e&&e.retry&&att<8){
        if(self.onWait)self.onWait(att+1);
        await new Promise(function(r){setTimeout(r,400+Math.random()*900*(att+1))});
@@ -1498,8 +1559,7 @@ var Backend=(function(){
    queue=p.catch(function(){});return p},
   openPdf:async function(name){
    var w=window.open('','_blank');
-   try{var dir=await root.getDirectoryHandle('Maintenance PDFs'),fh=await dir.getFileHandle(name),f=await fh.getFile(),u=URL.createObjectURL(f);
-    if(w)w.location=u;else window.open(u)}
+   try{var r=await api(item(name,'Maintenance PDFs'));if(!r.ok)throw 0;var j=await r.json();if(w)w.location=j.webUrl;else window.open(j.webUrl)}
    catch(e){if(w)w.close();note('Could not open that PDF. It may have been moved or deleted.',false,'error')}}
  }
 })();
@@ -2132,7 +2192,7 @@ function lookup(){
   +'<div class="sub" style="margin:0 0 8px">Add a record</div>'
   +'<div class="row"><label class="sub" style="margin:0">Done <input id="md" type="date"></label></div>'
   +'<div class="row" style="margin-top:8px"><input id="mt" placeholder="Notes (optional)" style="flex:1;min-width:200px"></div>'
-  +'<div class="row" style="margin-top:8px"><label>Attach PDF (optional) <input id="mpdf" type="file" accept="application/pdf,.pdf"></label><button class="b p" id="ma">Add record</button></div><p class="sub" style="margin:6px 0 0">PDFs (up to 4 MB) are saved in the “Maintenance PDFs” folder next to the workbook.</p></div>';
+  +'<div class="row" style="margin-top:8px"><label>Attach PDF (optional) <input id="mpdf" type="file" accept="application/pdf,.pdf"></label><button class="b p" id="ma">Add record</button></div><p class="sub" style="margin:6px 0 0">PDFs (up to 3.5 MB) are saved in the “Maintenance PDFs” folder next to the workbook.</p></div>';
  h+='<div class="card"><b>History</b><div id="histb" style="margin-top:8px"><span class="sub">Loading…</span></div></div>';
  r.innerHTML=h;
  $('md').value=keep?keep.d:today();
@@ -2173,7 +2233,7 @@ function lookup(){
   if(!d){note('Choose the date it was done.');return}
   var button=$('ma'),file=$('mpdf').files[0];
   if(file&&(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))){note('Select a PDF file.');return}
-  if(file&&file.size>4*1024*1024){note('PDF must be 4 MB or less.');return}
+  if(file&&file.size>3.5*1024*1024){note('PDF must be 3.5 MB or less.');return}
   var fields=[it.id,'Maintenance',d,'',$('mt').value.trim(),by];
   var send=function(attachment){
    button.disabled=true;note('Saving record'+(attachment?' and PDF':'')+'…',true);
@@ -2462,22 +2522,35 @@ function gate(msg){$('app').classList.add('hide');$('gate').classList.remove('hi
 function submitPin(){pin=$('pn').value;try{sessionStorage.setItem('gpin',pin)}catch(x){}$('pn').value='';start()}
 $('pg').onclick=submitPin;$('pn').onkeydown=function(e){if(e.key==='Enter')submitPin()};
 Backend.onWait=function(n){note('Waiting for another update to finish… (try '+n+')',true,'working')};
+var fmode='signin';
 function folderMsg(m){$('app').classList.add('hide');$('gate').classList.add('hide');$('folder').classList.remove('hide');$('fm').textContent=m}
-async function connected(h){
- try{await Backend.connect(h)}catch(e){folderMsg('Could not open the workbook: '+((e&&e.message)||e));return}
- $('folder').classList.add('hide');start()}
-$('fpick').onclick=async function(){
- try{var h=await window.showDirectoryPicker({mode:'readwrite',id:'gear-inventory'});await Backend.saveHandle(h);await connected(h)}
- catch(e){if(!e||e.name!=='AbortError')folderMsg('Could not open that folder: '+((e&&e.message)||e))}};
-$('fresume').onclick=async function(){
- try{var h=await Backend.loadSaved();if(h&&(await h.requestPermission({mode:'readwrite'}))==='granted')await connected(h);else folderMsg('Permission was not given. Choose the folder again.')}
- catch(e){folderMsg('Could not reconnect. Choose the folder again.')}};
+function showSetup(msg){
+ folderMsg(msg||'Enter the SharePoint details to connect.');$('fpick').classList.add('hide');$('cfgform').classList.remove('hide');
+ var c=Backend.conf();if(c){$('c_client').value=c.clientId;$('c_tenant').value=c.tenantId;$('c_site').value=c.siteUrl;$('c_lib').value=c.library||'Documents';$('c_folder').value=c.folder===undefined?'Gear Inventory':c.folder}}
+function readCfg(){
+ var c={clientId:$('c_client').value.trim(),tenantId:$('c_tenant').value.trim(),siteUrl:$('c_site').value.trim(),library:$('c_lib').value.trim()||'Documents',folder:$('c_folder').value.trim()};
+ if(!c.clientId||!c.tenantId||!/^https:\/\//i.test(c.siteUrl)){note('Fill in the client ID, tenant ID and the full https:// SharePoint site address.',false,'warning');return null}
+ return c}
+function connectNow(){
+ folderMsg('Opening the inventory…');$('fpick').classList.add('hide');$('cfgchg').classList.add('hide');
+ Backend.connect().then(function(){$('folder').classList.add('hide');start()},function(e){
+  folderMsg('Could not open the inventory: '+((e&&e.message)||e));fmode='retry';$('fpick').textContent='Try again';$('fpick').classList.remove('hide');$('cfgchg').classList.remove('hide')})}
+$('fpick').onclick=function(){if(fmode==='signin')Backend.signIn();else connectNow()};
+$('cfgsave').onclick=function(){var c=readCfg();if(!c)return;Backend.save(c);location.reload()};
+$('cfgchg').onclick=function(){showSetup('Change the SharePoint details.')};
+$('cfglink').onclick=function(){
+ var c=readCfg();if(!c)return;
+ var u=location.origin+location.pathname+'#cfg='+btoa(unescape(encodeURIComponent(JSON.stringify(c))));
+ if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(u).then(function(){note('Setup link copied. Only share it inside the company.',false,'success')},function(){prompt('Copy this link:',u)});
+ else prompt('Copy this link:',u)};
 document.addEventListener('click',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.pdf){e.preventDefault();Backend.openPdf(t.dataset.pdf)}});
 (function boot(){
- if(!window.showDirectoryPicker){folderMsg('This page needs Microsoft Edge or Google Chrome on a laptop or desktop computer.');$('fpick').classList.add('hide');return}
- Backend.loadSaved().then(function(h){
-  if(h){var b=$('fresume');b.textContent='Reconnect to “'+h.name+'”';b.classList.remove('hide')}
-  folderMsg('Choose the shared folder that holds the inventory workbook.')})
+ Backend.fromHash();
+ if(!Backend.conf()){showSetup('Welcome. Enter the SharePoint details to connect.');return}
+ Backend.init().then(function(ok){
+  if(ok){connectNow();return}
+  folderMsg('Sign in with your work account to open the inventory.');fmode='signin';$('fpick').textContent='Sign in';$('fpick').classList.remove('hide');$('cfgchg').classList.remove('hide')
+ },function(e){folderMsg('Sign-in could not start: '+((e&&e.message)||e));$('cfgchg').classList.remove('hide')})
 })();
 </script>
 </body>
