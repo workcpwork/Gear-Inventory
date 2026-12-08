@@ -1,0 +1,2484 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gear Inventory</title>
+<style>
+:root{--bg:#f6f5f1;--sf:#fff;--tx:#1d1d1b;--mu:#6b6a64;--bd:#dcdad2;--ac:#c2410c;--ok:#15803d;--out:#b45309;--miss:#b91c1c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#171716;--sf:#232321;--tx:#eeede8;--mu:#a09f97;--bd:#3a3935;--ac:#fb923c;--ok:#4ade80;--out:#fbbf24;--miss:#f87171;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+.w{max-width:1200px;margin:0 auto;padding:16px}
+.w nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;width:100%}
+.w nav button{min-width:0;text-align:center;padding:10px 4px}
+@media(max-width:720px){.w nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:440px){.w nav{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.site-group{margin:18px 0 8px;font-size:16px}
+.site-entry{border:1px solid var(--bd);border-radius:8px;margin-bottom:7px;background:var(--sf)}
+.site-entry summary{cursor:pointer;padding:11px 13px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;list-style-position:inside}
+.site-entry .site-body{padding:4px 13px 12px;border-top:1px solid var(--bd)}
+.site-entry .site-body table{min-width:420px}
+.site-entry summary .site-count{margin-left:auto;color:var(--mu);font-size:13px}
+.log-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.log-filter input{flex:2;min-width:180px}.log-filter select{flex:1;min-width:125px}
+h1{font-size:20px;margin:0 0 2px}.sub{color:var(--mu);margin:0 0 14px;font-size:13px}
+nav{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+nav button,.b{background:var(--sf);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+nav button.on,.b.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.b.d{border-color:var(--miss);color:var(--miss)}
+.b:disabled{opacity:.45;cursor:default}
+.card{background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+input,select{background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;font:inherit;max-width:100%}
+input[type=checkbox]{width:18px;height:18px;padding:0}
+.sc{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd);font-size:14px}th{color:var(--mu);font-weight:500}
+tr.r{cursor:pointer}tr.r:hover{background:var(--bg)}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid currentColor}
+.in{color:var(--ok)}.out{color:var(--out)}.miss{color:var(--miss)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar{position:sticky;top:8px;z-index:5;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.pick{max-height:260px;overflow:auto;border:1px solid var(--bd);border-radius:8px;padding:6px}
+.pick label{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:4px 2px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{text-align:center;margin:0 0 2px}
+.cell{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:4px;min-height:76px;overflow:hidden;cursor:pointer}
+.cell.today{border-color:var(--ac)}.cell.on{outline:2px solid var(--ac)}
+.ev{display:block;font-size:11px;line-height:1.25;padding:1px 4px;margin-top:2px;border-radius:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.labels {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.lb {
+  background: #fff;
+  color: #000;
+  border: 1px dashed #999;
+  border-radius: 8px;
+  padding: 10px 8px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  min-width: 0;
+  cursor: pointer;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.lb svg {
+  display: block;
+  width: 130px;
+  height: 130px;
+  max-width: 100%;
+  flex-shrink: 0;
+  margin: 0 auto 4px;
+}
+
+.lb .lb-id {
+  display: block;
+  width: 100%;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.lb .lb-name {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.lb.off {
+  opacity: 0.4;
+}
+
+.lb:not(.off) {
+  outline: 2px solid var(--ac);
+}
+
+.mchart{display:flex;align-items:flex-end;gap:6px;height:112px;margin-top:8px}
+.mcol{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:2px;min-width:0}
+.mb{width:100%;min-height:2px;border-radius:4px 4px 0 0}.mn{font-size:12px}.ml{font-size:11px;color:var(--mu)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:12px}
+.stat{border:1px solid var(--bd);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.sn{font-size:26px;font-weight:700;line-height:1.1}.sl{font-size:12px;color:var(--mu);margin-top:2px}
+.mbox{margin:8px 0;padding:10px;border:1px solid var(--bd);border-radius:8px}
+video{width:100%;max-width:360px;border-radius:10px;background:#000}
+.hide{display:none}textarea{width:100%;height:120px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px}
+@media print{body{background:#fff}.w>*:not(#app){display:none!important}#app>*:not(#v-labels){display:none!important}#v-labels{display:block!important}#v-labels .noprint{display:none}.card{border:0;padding:0}.lb{outline:none!important;opacity:1!important}.lb.off{display:none!important}}
+
+/* Persistent, high-contrast feedback on desktop and phones. */
+#feedback{position:fixed;z-index:10000;top:14px;left:50%;transform:translateX(-50%);width:min(540px,calc(100% - 24px));padding:16px 18px;border-radius:12px;background:#165c36;color:#fff;box-shadow:0 6px 25px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px;font-size:16px;font-weight:700;line-height:1.4;pointer-events:none}
+#feedback.hide{display:none}
+#feedback.working{background:#263b62;color:#fff}
+#feedback.warning{background:#9a3412;color:#fff}
+#feedback.error{background:#991b1b;color:#fff}
+#feedback .feedback-icon{font-size:24px;flex:none;line-height:1}
+#feedback .feedback-spinner{width:25px;height:25px;border:3px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:gear-spin .7s linear infinite;flex:none}
+@keyframes gear-spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){#feedback{top:8px;width:calc(100% - 16px);font-size:16px;padding:15px 14px;min-height:62px}}
+@media print{#feedback{display:none!important}}
+</style>
+</head>
+<body>
+<datalist id="sitedl"></datalist>
+<div id="feedback" class="hide" role="status" aria-live="polite" aria-atomic="true"></div>
+<div class="w">
+
+<div id="folder" class="card hide" style="max-width:520px;margin:40px auto">
+ <h1>Gear Inventory</h1><p class="sub" id="fm">Choose the shared folder that holds the inventory workbook.</p>
+ <div class="row"><button class="b p hide" id="fresume"></button><button class="b" id="fpick">Choose folder</button></div>
+ <p class="sub" style="margin-top:12px">The first time, pick the shared OneDrive folder everyone uses. The page keeps its data in <b>Gear Inventory.xlsx</b> in that folder (it is created if it isn’t there). Your browser will ask permission to edit that folder. That is normal.</p>
+</div>
+<div id="gate" class="card hide" style="max-width:380px;margin:40px auto">
+ <h1>Gear Inventory</h1><p class="sub" id="gm">Enter the PIN to continue.</p>
+ <div class="row"><input id="pn" type="password" placeholder="PIN" style="flex:1"><button class="b p" id="pg">Continue</button></div>
+</div>
+
+<div id="app" class="hide">
+ <div class="row" style="margin-bottom:6px"><div><h1>Gear Inventory</h1><p class="sub" style="margin:0">Track gear by type, each unit with its own QR code and optional RFID tag.</p></div><span style="flex:1"></span><input id="who" placeholder="Your name" style="width:150px"><button class="b" id="rf5">Refresh</button></div>
+ <div id="bn" class="card sub" style="margin-top:10px">Loading…</div>
+ <nav id="nav"></nav>
+
+ <section id="v-inv"></section>
+
+ <section id="v-book" class="hide"></section>
+
+ <section id="v-sites" class="hide"></section>
+
+ <section id="v-scan" class="hide">
+  <div class="card">
+   <div class="row"><input id="code" placeholder="Scan or type an ID or RFID tag" style="flex:1;min-width:200px"><button class="b p" id="go">Look up</button><button class="b" id="cam">Use camera</button></div>
+   <p class="sub" style="margin:8px 0 0">A USB or Bluetooth RFID reader that types like a keyboard works in the box above. Scanning a printed QR label with your phone’s normal camera app opens that item directly. You can also type part of an ID or a type name to search.</p>
+   <div id="camwrap" class="hide" style="margin-top:10px"><video id="vid" playsinline muted></video><canvas id="cv" class="hide"></canvas></div>
+  </div>
+  <div id="res"></div>
+ </section>
+
+ <section id="v-labels" class="hide">
+  <div class="card noprint">
+   <div class="row"><select id="ltf"></select><button class="b" id="lall">Select all shown</button><button class="b" id="linv">Use Inventory ticks</button><button class="b" id="lclr">Clear</button><span style="flex:1"></span><button class="b p" id="lprint">Print selected</button></div>
+   <p class="sub" style="margin:8px 0 0" id="lcount"></p>
+  </div>
+  <div class="labels" id="lbgrid"></div>
+ </section>
+
+ <section id="v-log" class="hide">
+  <div class="card"><div class="row"><button class="b" id="csv">Show inventory CSV for copying</button></div><textarea id="csvt" class="hide" readonly></textarea></div>
+  <div class="card"><div class="log-filter"><input id="logsearch" type="search" placeholder="Filter by item, action, site or person"><select id="logaction"><option value="all">All actions</option><option value="checkout">Check-outs</option><option value="checkin">Check-ins</option><option value="book">Bookings</option><option value="maintenance">Maintenance</option><option value="other">Other actions</option></select><button class="b" id="logclear">Clear filters</button></div><div class="row"><span class="sub" style="margin:0">Show</span><button class="b" data-ln="20">20</button><button class="b" data-ln="50">50</button><span style="flex:1"></span><button class="b" id="lpn">‹ Newer</button><button class="b" id="lpo">Older ›</button></div><p class="sub" style="margin:8px 0 0" id="lginfo"></p></div>
+  <div class="card sc"><table><thead><tr><th>Time</th><th>Item</th><th>Action</th><th>Site</th><th>By</th></tr></thead><tbody id="logb"></tbody></table></div>
+ </section>
+
+ <section id="v-set" class="hide">
+  <div class="card"><b>Tools</b><p class="sub">Scanning and label printing are kept here rather than in the main navigation.</p><div class="row"><button class="b p" id="openScan">Scan / look up equipment</button><button class="b" id="openLabels">Print QR labels</button></div></div>
+  <div class="card">
+   <b>Equipment types</b>
+   <p class="sub">Rename a type, or add one more unit to it. New units get the next free ID (for example RAD-05) and a new QR label.</p>
+   <div id="types"></div>
+   <button class="b" id="ss">Save names</button>
+  </div>
+  <div class="card">
+   <b>Recommended maintenance by type</b>
+   <p class="sub">Set how often each type should be maintained. The next due date is worked out from the last Maintenance record, and shows in the Maintenance chart on the Inventory tab. Any single item can have its own interval on its page. A month counts as 30 days and a year as 365.</p>
+   <div id="mtypes"></div>
+   <label class="row" style="margin-top:8px"><input type="checkbox" id="movr"> <span>Mass override: replace every item’s own interval with the type’s (leave unticked to keep individual settings)</span></label>
+  </div>
+  <div class="card">
+   <b>Change the letters of an ID</b>
+   <p class="sub">Changes a type’s code and the start of every ID that uses it, for example RAD-01 becomes RDO-01. History, maintenance records and bookings follow the new IDs. Printed QR labels with the old IDs will stop working, so reprint them from the Labels tab. To change just one item’s ID, open it in the Scan tab.</p>
+   <div class="row"><select id="rto"></select><span>→</span><input id="rtn" placeholder="New code, e.g. RDO" maxlength="12" style="width:160px"><button class="b" id="rtb">Change code</button></div>
+  </div>
+  <div class="card">
+   <b>Add a new type of equipment</b>
+   <p class="sub">The code is the short prefix for its IDs (letters and numbers, starting with a letter, such as TC). Choose it carefully, because printed labels use it.</p>
+   <div class="row"><input id="nc" placeholder="Code, e.g. TC" style="width:130px"><input id="nn" placeholder="Name, e.g. Thermocouples" style="flex:1;min-width:160px"><input id="nu" type="number" min="1" max="200" value="4" style="width:80px" title="Number of units"><button class="b p" id="at">Add type</button></div>
+  </div>
+  <div class="card">
+   <b>Sites</b>
+   <p class="sub">The places gear can be checked out or booked to. You can also add a new site while checking out or booking by typing its name. Removing a site doesn’t move items that are already logged there.</p>
+   <div id="sitelist"></div>
+   <div class="row"><input id="ns" placeholder="New site name" style="flex:1;min-width:160px"><button class="b p" id="as">Add site</button></div>
+  </div>
+ </section>
+</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+var Core=(function(){
+var DB = {sheets: {}, dirty: false, pending: []};
+var PIN = '';
+var HOME = 'Warehouse';
+var TYPES = [];
+var SITES = [];
+var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+var Utilities = {
+  formatDate: function (d, tz, f) {
+    return f.replace(/yyyy|MMM|MM|dd|d|HH|mm|ss/g, function (t) {
+      switch (t) {
+        case 'yyyy': return d.getFullYear();
+        case 'MMM': return MON[d.getMonth()];
+        case 'MM': return pad2(d.getMonth() + 1);
+        case 'dd': return pad2(d.getDate());
+        case 'd': return d.getDate();
+        case 'HH': return pad2(d.getHours());
+        case 'mm': return pad2(d.getMinutes());
+        default: return pad2(d.getSeconds());
+      }
+    });
+  },
+  getUuid: function () { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : (String(Math.random()).slice(2) + Date.now()); }
+};
+var Session = {getScriptTimeZone: function () { return 'local'; }};
+var LockService = {getScriptLock: function () { return {waitLock: function () {}, releaseLock: function () {}, tryLock: function () { return true; }}; }};
+var PropertiesService = {getScriptProperties: function () {
+  return {
+    getProperty: function (k) {
+      var sh = DB.sheets['Settings'];
+      if (!sh) return null;
+      for (var i = 1; i < sh.rows.length; i++) if (String(sh.rows[i][0]) === k) return String(sh.rows[i][1]);
+      return null;
+    },
+    setProperty: function (k, v) {
+      var sh = sheet_('Settings', ['key', 'value']);
+      for (var i = 1; i < sh.rows.length; i++) if (String(sh.rows[i][0]) === k) { if (sh.rows[i][1] !== v) { sh.rows[i][1] = v; DB.dirty = true; } return; }
+      sh.rows.push([k, v]); DB.dirty = true;
+    }
+  };
+}};
+
+/* A tiny stand-in for a spreadsheet tab, kept in memory and saved to the workbook. */
+function Range(sh, r, c, nr, nc) { this.sh = sh; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
+Range.prototype.getValues = function () { return this.sh.read(this.r, this.c, this.nr, this.nc); };
+Range.prototype.setValues = function (v) { this.sh.write(this.r, this.c, v); return this; };
+Range.prototype.setValue = function (v) { this.sh.write(this.r, this.c, [[v]]); return this; };
+Range.prototype.clearContent = function () {
+  var i, j, row;
+  for (i = 0; i < this.nr; i++) { row = this.sh.rows[this.r - 1 + i]; if (!row) continue; for (j = 0; j < this.nc; j++) if (this.c - 1 + j < row.length) row[this.c - 1 + j] = ''; }
+  DB.dirty = true; return this;
+};
+['setNumberFormat', 'setFontWeight', 'setNote', 'createFilter'].forEach(function (m) { Range.prototype[m] = function () { return this; }; });
+function NoopRange() {}
+['setNumberFormat', 'setFontWeight', 'setNote', 'createFilter', 'clearContent', 'setValues', 'setValue'].forEach(function (m) { NoopRange.prototype[m] = function () { return this; }; });
+function Sheet(name) { this.name = name; this.rows = []; }
+Sheet.prototype.getLastRow = function () { return this.rows.length; };
+Sheet.prototype.getLastColumn = function () { var m = 0; this.rows.forEach(function (r) { if (r.length > m) m = r.length; }); return m; };
+Sheet.prototype.read = function (r, c, nr, nc) {
+  var out = [], i, j, row, line, v;
+  for (i = 0; i < nr; i++) {
+    row = this.rows[r - 1 + i] || []; line = [];
+    for (j = 0; j < nc; j++) { v = row[c - 1 + j]; line.push(v === undefined ? '' : v); }
+    out.push(line);
+  }
+  return out;
+};
+Sheet.prototype.write = function (r, c, vals) {
+  var i, j, row, ri;
+  DB.dirty = true;
+  for (i = 0; i < vals.length; i++) {
+    ri = r - 1 + i;
+    while (this.rows.length <= ri) this.rows.push([]);
+    row = this.rows[ri];
+    for (j = 0; j < vals[i].length; j++) { while (row.length < c - 1 + j) row.push(''); row[c - 1 + j] = vals[i][j]; }
+  }
+};
+Sheet.prototype.getDataRange = function () { var self = this; return {getValues: function () { return self.read(1, 1, self.rows.length, self.getLastColumn()); }}; };
+Sheet.prototype.getRange = function (r, c, nr, nc) { if (typeof r === 'string') return new NoopRange(); return new Range(this, r, c || 1, nr || 1, nc || 1); };
+Sheet.prototype.appendRow = function (row) { this.rows.push(row.slice()); DB.dirty = true; };
+Sheet.prototype.deleteRow = function (n) { this.rows.splice(n - 1, 1); DB.dirty = true; };
+
+function normCode_(c) {
+  return String(c).trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function sheet_(name, headers) {
+  var sh = DB.sheets[name];
+  if (!sh) { sh = new Sheet(name); sh.rows = [headers.slice()]; DB.sheets[name] = sh; DB.dirty = true; }
+  return sh;
+}
+
+function ensureHead_(sh, h) {
+  if (!sh.rows.length) sh.rows.push([]);
+  var r = sh.rows[0], i;
+  for (i = 0; i < h.length; i++) if (r[i] === undefined || r[i] === '') { r[i] = h[i]; DB.dirty = true; }
+}
+
+function init_() {
+  var items = sheet_('Items', ['id','type','status','site','rfid','updated','maint every (days)']);
+  var log = sheet_('Log', ['time','id','action','site','by']);
+  var retired = sheet_('Retired', ['id','type','previous status','previous site','rfid','retired at','retired by']);
+  var maint = sheet_('Maintenance', ['time','id','kind','done','next due','notes','by','PDF link']);
+  var book = sheet_('Bookings', ['group','item','site','start','end','by','note','created','title']);
+  var types = sheet_('Types', ['code','name','units','maint every (days)']);
+  var sites = sheet_('Sites', ['site']);
+  ensureHead_(items, ['id','type','status','site','rfid','updated','maint every (days)']);
+  ensureHead_(log, ['time','id','action','site','by']);
+  ensureHead_(retired, ['id','type','previous status','previous site','rfid','retired at','retired by']);
+  ensureHead_(maint, ['time','id','kind','done','next due','notes','by','PDF link']);
+  ensureHead_(book, ['group','item','site','start','end','by','note','created','title']);
+  ensureHead_(types, ['code','name','units','maint every (days)']);
+  ensureHead_(sites, ['site']);
+  return {items: items, types: types, sites: sites, log: log, maint: maint, book: book, retired: retired};
+}
+
+/* Item rows that should exist for each row of the Types tab but don't yet.
+   It counts the rows each type already has (renamed ones included), so changing an ID never makes the old one come back.
+   Any missing units are created as CODE-01, CODE-02 ... using the first numbers that are free. */
+function missing_(s) {
+  var t = s.types.getDataRange().getValues(), d = s.items.getDataRange().getValues(), have = {}, count = {}, out = [], i, k;
+  for (i = 1; i < d.length; i++) {
+    if (!d[i][0]) continue;
+    have[String(d[i][0]).toUpperCase()] = 1;
+    var ty = String(d[i][1]);
+    count[ty] = (count[ty] || 0) + 1;
+  }
+  for (i = 1; i < t.length; i++) {
+    var code = normCode_(t[i][0]), n = Math.min(parseInt(t[i][2], 10) || 0, 200);
+    if (!code) continue;
+    var c = count[code] || 0;
+    for (k = 1; c < n && k < 1000; k++) {
+      var id = code + '-' + (k < 10 ? '0' + k : k);
+      if (have[id.toUpperCase()]) continue;
+      have[id.toUpperCase()] = 1;
+      out.push([id, code, 'in', HOME, '', new Date()]);
+      c++;
+    }
+    count[code] = c;
+  }
+  return out;
+}
+
+function sync_(s) {
+  if (!missing_(s).length) return;
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var m = missing_(s);
+    if (m.length) s.items.getRange(s.items.getLastRow() + 1, 1, m.length, 6).setValues(m);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* Finds a site in the Sites tab (ignoring upper/lower case). If it isn't there yet, adds it. Returns the name as stored. */
+function siteName_(s, name) {
+  var v = s.sites.getDataRange().getValues(), i;
+  for (i = 1; i < v.length; i++) {
+    if (String(v[i][0]).trim().toLowerCase() === name.toLowerCase()) return String(v[i][0]).trim();
+  }
+  s.sites.appendRow([name]);
+  return name;
+}
+
+function check_(pin) {
+  if (PIN && String(pin) !== String(PIN)) throw new Error('Wrong PIN');
+}
+
+function fmt_(v, tz) {
+  return v instanceof Date ? Utilities.formatDate(v, tz, 'd MMM yyyy HH:mm') : String(v);
+}
+
+/* Dates in the Maintenance and Bookings tabs are kept as yyyy-mm-dd text. If someone types a real date into the sheet, convert it. */
+function dstr_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  if (typeof v === 'number' && v > 20000 && v < 80000) return new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 864e5).toISOString().slice(0, 10);
+  return String(v || '').trim();
+}
+
+function todayStr_(tz) {
+  return Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+}
+
+function validDate_(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  var p = s.split('-'), d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+  return d.getUTCFullYear() === +p[0] && d.getUTCMonth() === +p[1] - 1 && d.getUTCDate() === +p[2];
+}
+
+function daysBetween_(a, b) {
+  var x = a.split('-'), y = b.split('-');
+  return Math.round((Date.UTC(+y[0], +y[1] - 1, +y[2]) - Date.UTC(+x[0], +x[1] - 1, +x[2])) / 864e5);
+}
+
+/* Bookings that have not finished yet, for items that still exist. */
+function bookings_(s, tz, known) {
+  var n = s.book.getLastRow(), out = [], today = todayStr_(tz), i;
+  if (n < 2) return out;
+  var v = s.book.getRange(2, 1, n - 1, 9).getValues();
+  for (i = 0; i < v.length; i++) {
+    var end = dstr_(v[i][4], tz);
+    if (!v[i][0] || end < today || !known[String(v[i][1])]) continue;
+    out.push({g: String(v[i][0]), id: String(v[i][1]), site: String(v[i][2]), s: dstr_(v[i][3], tz), e: end, by: String(v[i][5]), n: String(v[i][6]), t: String(v[i][8] || '')});
+  }
+  return out;
+}
+
+/* Retired items remain in Items for audit/history. This sheet is a 14-day undo cache only. */
+function pruneRetired_(sh) {
+  var n = sh.getLastRow();
+  if (n < 2) return;
+  var v = sh.getRange(2, 1, n - 1, 7).getValues(), cutoff = Date.now() - 14 * 864e5;
+  for (var i = v.length - 1; i >= 0; i--) {
+    var stamp = v[i][5] instanceof Date ? v[i][5].getTime() : new Date(v[i][5]).getTime();
+    if (!stamp || stamp < cutoff) sh.deleteRow(i + 2);
+  }
+}
+function archiveRetired_(s, rec, by, now) {
+  var sh = s.retired, v = sh.getDataRange().getValues();
+  for (var i = 1; i < v.length; i++) if (String(v[i][0]) === String(rec[0])) sh.deleteRow(i + 1);
+  sh.appendRow([String(rec[0]), String(rec[1]), String(rec[2]), String(rec[3]), String(rec[4] || ''), now, String(by || '')]);
+}
+function retiredList_(s, tz) {
+  pruneRetired_(s.retired);
+  var n = s.retired.getLastRow(), out = [];
+  if (n < 2) return out;
+  var v = s.retired.getRange(2, 1, n - 1, 7).getValues(), now = Date.now();
+  for (var i = v.length - 1; i >= 0; i--) {
+    var stamp = v[i][5] instanceof Date ? v[i][5] : new Date(v[i][5]);
+    var age = Math.floor((now - stamp.getTime()) / 864e5);
+    out.push({id:String(v[i][0]), type:String(v[i][1]), status:String(v[i][2]), site:String(v[i][3]), rfid:String(v[i][4] || ''), retiredAt:fmt_(stamp,tz), by:String(v[i][6] || ''), daysLeft:Math.max(0,14-age)});
+  }
+  return out;
+}
+
+/* ---- Recommended maintenance ----
+   Intervals are stored in days. Types tab column D = the type's interval. Items tab column G = an individual item's interval.
+   An item's own interval wins; if it has none, the type's interval is used. */
+function addDays_(s, n) {
+  var p = s.split('-');
+  return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n)).toISOString().slice(0, 10);
+}
+
+function fmtEvery_(d) {
+  d = +d || 0;
+  if (!d) return '';
+  var u = [[365, 'year'], [30, 'month'], [7, 'week']], i, n;
+  for (i = 0; i < u.length; i++) {
+    if (d % u[i][0] === 0) { n = d / u[i][0]; return n + ' ' + u[i][1] + (n === 1 ? '' : 's'); }
+  }
+  return d + ' day' + (d === 1 ? '' : 's');
+}
+
+/* One entry per current item: its interval, the date of its last Maintenance record and when the next one is due. */
+function maintDue_(s, tz, types, items) {
+  var typeMi = {}, last = {}, n = s.maint.getLastRow(), v, i;
+  types.forEach(function (t) { typeMi[t.code] = t.mi || 0; });
+  if (n > 1) {
+    v = s.maint.getRange(2, 1, n - 1, 6).getValues();
+    for (i = 0; i < v.length; i++) {
+      var id = String(v[i][1]), dd = dstr_(v[i][3], tz);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dd)) continue;
+      if (!last[id] || dd >= last[id]) last[id] = dd;
+    }
+  }
+  return items.map(function (it) {
+    var every = it.mi || typeMi[it.type] || 0, src = it.mi ? 'item' : (typeMi[it.type] ? 'type' : '');
+    var lastDone = last[it.id] || '', due = '';
+    if (every && lastDone) due = addDays_(lastDone, every);
+    return {id: it.id, type: it.type, every: every, src: src, last: lastDone, due: due};
+  });
+}
+
+function load_(force) {
+  var s = init_(), tz = Session.getScriptTimeZone(), i;
+  sync_(s);
+  var tv = s.types.getDataRange().getValues(), types = [], known = {};
+  for (i = 1; i < tv.length; i++) {
+    var code = normCode_(tv[i][0]);
+    if (!code || known[code]) continue;
+    known[code] = 1;
+    types.push({code: code, name: String(tv[i][1] || '').trim() || code, mi: Math.max(0, parseInt(tv[i][3], 10) || 0)});
+  }
+  var sv = s.sites.getDataRange().getValues(), sites = [];
+  for (i = 1; i < sv.length; i++) if (String(sv[i][0]).trim()) sites.push(String(sv[i][0]).trim());
+  var d = s.items.getDataRange().getValues(), items = [], ids = {};
+  for (i = 1; i < d.length; i++) {
+    if (d[i][0] && known[String(d[i][1])] && String(d[i][2]) !== 'retired') {
+      items.push({id: String(d[i][0]), type: String(d[i][1]), status: String(d[i][2]), site: String(d[i][3]), rfid: String(d[i][4] || ''), mi: Math.max(0, parseInt(d[i][6], 10) || 0)});
+      ids[String(d[i][0])] = 1;
+    }
+  }
+  var retired = retiredList_(s, tz);
+  var n = s.log.getLastRow(), log = [];
+  if (n > 1) {
+    var st = Math.max(2, n - 99), v = s.log.getRange(st, 1, n - st + 1, 5).getValues();
+    for (i = v.length - 1; i >= 0; i--) {
+      log.push({t: fmt_(v[i][0], tz), id: String(v[i][1]), a: String(v[i][2]), s: String(v[i][3]), by: String(v[i][4])});
+    }
+  }
+  items.sort(function (a, b) {
+    return a.id.localeCompare(b.id, undefined, {numeric: true, sensitivity: 'base'});
+  });
+  var upcoming = bookings_(s, tz, ids);
+  var md = maintDue_(s, tz, types, items);
+  refreshInventory_(s, tz, types, items, upcoming, md, !!force);
+  return {types: types, sites: sites, items: items, log: log, bookings: upcoming, retired: retired, maint: md};
+}
+
+function api_load(pin) {
+  check_(pin);
+  return load_();
+}
+
+/* Returns the most recent 50 log entries for one item, newest first. */
+function api_history(pin, id) {
+  check_(pin);
+  var tz = Session.getScriptTimeZone(), sh = init_().log, n = sh.getLastRow(), out = [], i;
+  if (n < 2) return out;
+  var v = sh.getRange(2, 1, n - 1, 5).getValues();
+  for (i = v.length - 1; i >= 0 && out.length < 50; i--) {
+    if (String(v[i][1]) === String(id)) {
+      out.push({t: fmt_(v[i][0], tz), a: String(v[i][2]), s: String(v[i][3]), by: String(v[i][4])});
+    }
+  }
+  return out;
+}
+
+/* Maintenance and calibration records for one item, newest first (by the date it was done). */
+function maintList_(s, id) {
+  var tz = Session.getScriptTimeZone(), n = s.maint.getLastRow(), out = [], i;
+  if (n < 2) return out;
+  var v = s.maint.getRange(2, 1, n - 1, 8).getValues();
+  for (i = 0; i < v.length; i++) {
+    if (String(v[i][1]) === String(id)) {
+      out.push({k: String(v[i][2]), d: dstr_(v[i][3], tz), u: dstr_(v[i][4], tz), n: String(v[i][5]), by: String(v[i][6]), pdf: String(v[i][7] || ''), i: i});
+    }
+  }
+  out.sort(function (a, b) { return a.d < b.d ? 1 : (a.d > b.d ? -1 : b.i - a.i); });
+  return out.slice(0, 50);
+}
+
+function api_maint(pin, id) {
+  check_(pin);
+  return maintList_(init_(), id);
+}
+
+/* Records a maintenance (which includes calibration). date is yyyy-mm-dd. kind and due are ignored but kept so older callers still work. */
+function api_addMaint(pin, id, kind, date, due, note, by, attachment) {
+  check_(pin);
+  kind = 'Maintenance'; // maintenance and calibration are now one option
+  date = String(date || '').trim();
+  due = '';             // the optional "next due" date was removed; due dates come from the recommended interval
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Enter the date it was done.');
+  note = String(note || '').trim().slice(0, 500);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), site = '', found = false, i;
+    for (i = 1; i < d.length; i++) {
+      if (String(d[i][0]) === String(id)) { found = true; site = String(d[i][3]); break; }
+    }
+    if (!found) throw new Error('Unknown item ' + id);
+    var pdfLink = attachment ? saveMaintenancePdf_(id, kind, attachment) : '';
+    s.maint.appendRow([new Date(), id, kind, date, due, note, String(by || ''), pdfLink]);
+    s.log.appendRow([new Date(), id, kind + ' recorded', site, String(by || '')]);
+    return maintList_(s, id);
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* PDF files are saved in a "Maintenance PDFs" folder next to the workbook; the sheet stores the file name. */
+function saveMaintenancePdf_(id, kind, attachment) {
+  if (!attachment || !attachment.data) throw new Error('PDF attachment is empty.');
+  var safeName = String(attachment.name || 'document.pdf').replace(/[^a-zA-Z0-9._ -]/g, '_').slice(0, 100);
+  if (!/\.pdf$/i.test(safeName)) throw new Error('Only PDF files are accepted.');
+  if (String(attachment.data).length > 6 * 1024 * 1024) throw new Error('PDF is too large (maximum 4 MB).');
+  var bin = atob(String(attachment.data)), bytes = new Uint8Array(bin.length), i;
+  for (i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  if (bytes.length > 4 * 1024 * 1024) throw new Error('PDF is too large (maximum 4 MB).');
+  if (bytes.length < 5 || bytes[0] !== 37 || bytes[1] !== 80 || bytes[2] !== 68 || bytes[3] !== 70 || bytes[4] !== 45) {
+    throw new Error('The attachment is not a valid PDF.');
+  }
+  var filename = id.replace(/[^a-zA-Z0-9_-]/g, '_') + '_' + kind + '_' + Date.now() + '_' + safeName;
+  DB.pending.push({name: filename, bytes: bytes});
+  return 'pdf:' + filename;
+}
+
+/* Prevent repeated identical equipment actions within 30 seconds, including across devices.
+   The latest log entry for that item must be the same action and destination. */
+function rejectRapidDuplicate_(logSheet, itemId, action, destination, now) {
+  var last = logSheet.getLastRow();
+  if (last < 2) return;
+  // Only recent rows can match; walk backwards in batches to avoid scanning full log.
+  for (var end = last; end >= 2; end -= 100) {
+    var first = Math.max(2, end - 99);
+    var rows = logSheet.getRange(first, 1, end - first + 1, 5).getValues();
+    for (var i = rows.length - 1; i >= 0; i--) {
+      var row = rows[i], stamp = row[0];
+      if (!(stamp instanceof Date)) continue;
+      var age = now.getTime() - stamp.getTime();
+      if (age >= 30000) return;
+      if (age < 0 || String(row[1]) !== String(itemId)) continue;
+      var previous = String(row[2]), previousSite = String(row[3]).trim().toLowerCase();
+      var same = (action === 'out' && /^(Check out|Found at site)$/.test(previous) && previousSite === String(destination).trim().toLowerCase()) ||
+                 (action === 'in' && /^(Check in|Found, back in |Check in, all from )/.test(previous)) ||
+                 (action === 'missing' && /^Marked missing/.test(previous)) ||
+                 (action === 'retire' && /^Retired \(/.test(previous)) ||
+                 (action === 'rfid' && previous === (destination ? 'RFID linked' : 'RFID cleared'));
+      if (same) throw new Error('DUPLICATE ACTION: ' + itemId + ' already had this action within the last 30 seconds. No second change was saved.');
+      return; // Different action was performed most recently for this item.
+    }
+    if (first === 2) break;
+  }
+}
+
+/* action: 'out' (value = site name; a new name is added to the Sites tab), 'in', 'missing' (value = optional note),
+   'rfid' (value = tag id, empty to clear), or 'retire' */
+function api_act(pin, id, action, value, by) {
+  check_(pin);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_();
+    var data = s.items.getDataRange().getValues();
+    var row = -1, r;
+    for (r = 1; r < data.length; r++) if (data[r][0] === id) { row = r; break; }
+    if (row < 0) throw new Error('Unknown item ' + id);
+    var rec = data[row], priorRec = data[row].slice(), label, site = rec[3], wasMissing = rec[2] === 'missing';
+    if (action === 'out') {
+      var dest = String(value || '').trim().slice(0, 60);
+      if (!dest) throw new Error('Choose or type a site.');
+      dest = siteName_(s, dest);
+      rec[2] = 'out'; rec[3] = dest; site = dest;
+      label = wasMissing ? 'Found at site' : 'Check out';
+    } else if (action === 'in') {
+      rec[2] = 'in'; rec[3] = HOME; site = HOME;
+      label = wasMissing ? 'Found, back in ' + HOME : 'Check in';
+    } else if (action === 'missing') {
+      rec[2] = 'missing';
+      var note = String(value || '').trim();
+      label = 'Marked missing' + (note ? ': ' + note : '');
+    } else if (action === 'rfid') {
+      var tag = String(value || '').trim().slice(0, 100);
+      if (tag) {
+        for (r = 1; r < data.length; r++) {
+          if (r !== row && String(data[r][4]).toUpperCase() === tag.toUpperCase()) throw new Error('That tag is already linked to ' + data[r][0]);
+        }
+      }
+      rec[4] = tag; label = tag ? 'RFID linked' : 'RFID cleared';
+    } else if (action === 'retire') {
+      rec[2] = 'retired';
+      label = 'Retired (removed from inventory)';
+    } else {
+      throw new Error('Unknown action');
+    }
+    var nowAction = new Date();
+    rejectRapidDuplicate_(s.log, id, action, action === 'out' ? site : (action === 'rfid' ? rec[4] : ''), nowAction);
+    if (action === 'retire') archiveRetired_(s, priorRec, by, nowAction);
+    rec[5] = nowAction;
+    s.items.getRange(row + 1, 1, 1, rec.length).setValues([rec]);
+    s.log.appendRow([new Date(), id, label, site, String(by || '')]);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Replaces item IDs in the Log, Maintenance and Bookings tabs so history follows a renamed item. map is {oldId: newId}. */
+function renameIds_(s, map) {
+  [s.log, s.maint, s.book].forEach(function (sh) {
+    var n = sh.getLastRow();
+    if (n < 2) return;
+    var rg = sh.getRange(2, 2, n - 1, 1), v = rg.getValues(), changed = false, i;
+    for (i = 0; i < v.length; i++) {
+      var k = String(v[i][0]);
+      if (map.hasOwnProperty(k)) { v[i][0] = map[k]; changed = true; }
+    }
+    if (changed) rg.setValues(v);
+  });
+}
+
+/* Changes one item's ID (for example RAD-01 to RAD-07, or to something with different letters). */
+function api_renameItem(pin, id, newId, by) {
+  check_(pin);
+  id = String(id || '');
+  newId = String(newId || '').trim().toUpperCase();
+  if (!/^[A-Z][A-Z0-9-]{0,19}$/.test(newId)) throw new Error('An ID must start with a letter and use only letters, numbers and dashes (up to 20 characters).');
+  if (newId === id) throw new Error('That is already its ID.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), row = -1, i, now = new Date();
+    for (i = 1; i < d.length; i++) {
+      if (String(d[i][0]) === id) row = i;
+      else if (String(d[i][0]).toUpperCase() === newId) throw new Error('The ID ' + newId + ' is already used.');
+    }
+    if (row < 0) throw new Error('Unknown item ' + id);
+    var map = {};
+    map[id] = newId;
+    s.items.getRange(row + 1, 1).setValue(newId);
+    s.items.getRange(row + 1, 6).setValue(now);
+    renameIds_(s, map);
+    var rv=s.retired.getDataRange().getValues(); for (var ri=1;ri<rv.length;ri++) if(String(rv[ri][0])===id) s.retired.getRange(ri+1,1).setValue(newId);
+    s.log.appendRow([now, newId, 'ID changed from ' + id, String(d[row][3]), String(by || '')]);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Changes the letters (code) of an equipment type, and the start of every ID that uses it (RAD-01 becomes RDO-01). */
+function api_renameType(pin, oldCode, newCode, by) {
+  check_(pin);
+  oldCode = normCode_(oldCode);
+  newCode = normCode_(newCode);
+  if (!/^[A-Z][A-Z0-9]{0,11}$/.test(newCode)) throw new Error('The code must start with a letter and use only letters and numbers (up to 12).');
+  if (oldCode === newCode) throw new Error('That is already its code.');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s = init_(), t = s.types.getDataRange().getValues(), trow = -1, i;
+    for (i=1;i<t.length;i++) {
+      var tc=normCode_(t[i][0]);
+      if (tc===oldCode && trow<0) trow=i;
+      if (tc===newCode) throw new Error('The code '+newCode+' is already used.');
+    }
+    if(trow<0) throw new Error('Unknown type '+oldCode);
+    var oldPrefix=String(t[trow][0]||'').trim().toUpperCase();
+    var d=s.items.getDataRange().getValues(), now=new Date(), map={}, pairs=[], movingRows={}, targetIds={}, occupied={};
+    // Only rows belonging to this type are renamed. Normalize type codes so sheet casing/spacing cannot skip rows.
+    for(i=1;i<d.length;i++) if(normCode_(d[i][1])===oldCode) {
+      var id=String(d[i][0]||'');
+      d[i][1]=newCode; d[i][5]=now;
+      var upperId=id.toUpperCase();
+      var prefix=(upperId.indexOf(oldPrefix+'-')===0)?oldPrefix:oldCode;
+      if(upperId.indexOf(prefix+'-')===0) {
+        var nid=newCode+id.slice(prefix.length);
+        map[id]=nid; movingRows[i]=1; targetIds[nid.toUpperCase()]=1; d[i][0]=nid;
+        pairs.push([id,nid,String(d[i][3]||'')]);
+      }
+    }
+    // Check only for collisions introduced by this rename, not unrelated pre-existing duplicate IDs.
+    for(i=1;i<d.length;i++) {
+      var current=String(d[i][0]||'').toUpperCase(); if(!current) continue;
+      if(movingRows[i]) continue;
+      occupied[current]=1;
+    }
+    for(i=0;i<pairs.length;i++) {
+      var target=pairs[i][1].toUpperCase();
+      if(occupied[target]) throw new Error('Cannot change the code: '+pairs[i][0]+' would become '+pairs[i][1]+', but that ID already belongs to another item. Resolve that specific ID first.');
+      occupied[target]=1;
+    }
+    s.items.getRange(1,1,d.length,6).setValues(d.map(function(r){return r.slice(0,6)}));
+    s.types.getRange(trow+1,1).setValue(newCode);
+    renameIds_(s,map);
+    var rv=s.retired.getDataRange().getValues();
+    for(var ri=1;ri<rv.length;ri++) {
+      var rid=String(rv[ri][0]||'');
+      if(map.hasOwnProperty(rid)) s.retired.getRange(ri+1,1).setValue(map[rid]);
+      if(normCode_(rv[ri][1])===oldCode) s.retired.getRange(ri+1,2).setValue(newCode);
+    }
+    if(pairs.length) s.log.getRange(s.log.getLastRow()+1,1,pairs.length,5).setValues(pairs.map(function(x){return [now,x[1],'ID changed from '+x[0],x[2],String(by||'')]}));
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+/* Checks several items out to one site (action 'out', value = site) or back in to the Warehouse (action 'in'). */
+function api_actMany(pin, ids, action, value, by) {
+  check_(pin);
+  if (!ids || !ids.length) throw new Error('Select at least one item.');
+  if (ids.length > 100) throw new Error('Select up to 100 items at a time.');
+  var dest = '';
+  if (action === 'out') {
+    dest = String(value || '').trim().slice(0, 60);
+    if (!dest) throw new Error('Choose or type a site.');
+  } else if (action !== 'in') {
+    throw new Error('Unknown action');
+  }
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), now = new Date(), want = {}, logRows = [], i;
+    ids.forEach(function (x) { want[String(x)] = 1; });
+    if (action === 'out') dest = siteName_(s, dest);
+    for (i = 1; i < d.length; i++) {
+      if (!want[String(d[i][0])] || d[i][2] === 'retired') continue;
+      var was = d[i][2], label, where;
+      if (action === 'out') {
+        d[i][2] = 'out'; d[i][3] = dest; where = dest;
+        label = was === 'missing' ? 'Found at site' : 'Check out';
+      } else {
+        d[i][2] = 'in'; d[i][3] = HOME; where = HOME;
+        label = was === 'missing' ? 'Found, back in ' + HOME : 'Check in';
+      }
+      rejectRapidDuplicate_(s.log, d[i][0], action, action === 'out' ? where : '', now);
+      d[i][5] = now;
+      logRows.push([now, d[i][0], label, where, String(by || '')]);
+    }
+    if (!logRows.length) throw new Error('None of those items could be updated.');
+    s.items.getRange(1, 1, d.length, 6).setValues(d.map(function (r) { return r.slice(0, 6); }));
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Retires a selected batch into a 14-day undo cache without deleting item/history rows. */
+function api_retireMany(pin, ids, by) {
+  check_(pin);
+  if (!ids || !ids.length) throw new Error('Select at least one item.');
+  if (ids.length > 100) throw new Error('Select up to 100 items at a time.');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), want = {}, now = new Date(), logs = [], count = 0;
+    ids.forEach(function(id){want[String(id)]=1;});
+    for (var i=1;i<d.length;i++) {
+      if (!want[String(d[i][0])] || String(d[i][2]) === 'retired') continue;
+      archiveRetired_(s,d[i],by,now);
+      var site=String(d[i][3]); d[i][2]='retired'; d[i][5]=now;
+      logs.push([now,d[i][0],'Retired (undo available for 14 days)',site,String(by||'')]); count++;
+    }
+    if (!count) throw new Error('None of those items could be retired.');
+    s.items.getRange(1,1,d.length,6).setValues(d.map(function(r){return r.slice(0,6);}));
+    s.log.getRange(s.log.getLastRow()+1,1,logs.length,5).setValues(logs);
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+function api_restoreMany(pin, ids, by) {
+  check_(pin);
+  if (!ids || !ids.length) throw new Error('Select at least one retired item.');
+  if (ids.length > 100) throw new Error('Select up to 100 items at a time.');
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s = init_(); pruneRetired_(s.retired);
+    var wanted = {}; ids.forEach(function(id) { wanted[String(id)] = 1; });
+    var rv = s.retired.getDataRange().getValues(), d = s.items.getDataRange().getValues();
+    var restored = {}, now = new Date(), logs = [], count = 0;
+    for (var i = 1; i < rv.length; i++) {
+      var id = String(rv[i][0]);
+      if (!wanted[id]) continue;
+      var row = -1;
+      for (var j = 1; j < d.length; j++) if (String(d[j][0]) === id) { row = j; break; }
+      if (row < 0) continue;
+      d[row][2] = String(rv[i][2] || 'in');
+      d[row][3] = String(rv[i][3] || HOME);
+      d[row][4] = String(rv[i][4] || '');
+      d[row][5] = now;
+      restored[id] = 1; count++;
+      logs.push([now, id, 'Restored from retired inventory', String(d[row][3]), String(by || '')]);
+    }
+    if (!count) throw new Error('None of the selected items are available to restore; their 14-day undo period may have expired.');
+    s.items.getRange(1, 1, d.length, 6).setValues(d.map(function(r) { return r.slice(0, 6); }));
+    s.log.getRange(s.log.getLastRow() + 1, 1, logs.length, 5).setValues(logs);
+    for (var k = rv.length - 1; k >= 1; k--) if (restored[String(rv[k][0])]) s.retired.deleteRow(k + 1);
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+/* Permanently removes retired inventory records and their 14-day cache entries. Log and Maintenance history are retained. */
+function api_deleteRetiredMany(pin, ids, by) {
+  check_(pin);
+  if(!ids || !ids.length) throw new Error('Select at least one retired item.');
+  if(ids.length>100) throw new Error('Select up to 100 items at a time.');
+  var lock=LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s=init_(); pruneRetired_(s.retired);
+    var want={}; ids.forEach(function(id){want[String(id)]=1;});
+    var rv=s.retired.getDataRange().getValues(), d=s.items.getDataRange().getValues(), removed={}, now=new Date(), logs=[];
+    for(var i=1;i<rv.length;i++) if(want[String(rv[i][0])]) removed[String(rv[i][0])]=1;
+    if(!Object.keys(removed).length) throw new Error('None of the selected retired items remain in the 14-day archive.');
+    var bk=s.book.getDataRange().getValues();
+    for(i=bk.length-1;i>=1;i--) if(removed[String(bk[i][1])]) s.book.deleteRow(i+1);
+    for(i=d.length-1;i>=1;i--) if(removed[String(d[i][0])]) { logs.push([now,String(d[i][0]),'Permanently deleted from retired inventory','',String(by||'')]); s.items.deleteRow(i+1); }
+    for(i=rv.length-1;i>=1;i--) if(removed[String(rv[i][0])]) s.retired.deleteRow(i+1);
+    if(logs.length) s.log.getRange(s.log.getLastRow()+1,1,logs.length,5).setValues(logs);
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+/* Removes a type and all its inventory/retired/booking records. Activity and maintenance history are deliberately retained. */
+function api_deleteType(pin, code, by) {
+  check_(pin); code=normCode_(code);
+  var lock=LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s=init_(), tv=s.types.getDataRange().getValues(), typeRow=-1, i;
+    for(i=1;i<tv.length;i++) if(normCode_(tv[i][0])===code){typeRow=i;break;}
+    if(typeRow<0) throw new Error('Unknown type '+code);
+    var d=s.items.getDataRange().getValues(), ids={};
+    for(i=1;i<d.length;i++) if(normCode_(d[i][1])===code) ids[String(d[i][0])]=1;
+    var bk=s.book.getDataRange().getValues();
+    for(i=bk.length-1;i>=1;i--) if(ids[String(bk[i][1])]) s.book.deleteRow(i+1);
+    for(i=d.length-1;i>=1;i--) if(normCode_(d[i][1])===code) s.items.deleteRow(i+1);
+    var rv=s.retired.getDataRange().getValues();
+    for(i=rv.length-1;i>=1;i--) if(normCode_(rv[i][1])===code || ids[String(rv[i][0])]) s.retired.deleteRow(i+1);
+    s.types.deleteRow(typeRow+1);
+    s.log.appendRow([new Date(),'','Equipment type '+code+' and its inventory records permanently deleted; history retained','',String(by||'')]);
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+function api_restoreRetired(pin, id, by) {
+  check_(pin);
+  var lock=LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var s=init_(); pruneRetired_(s.retired);
+    var rv=s.retired.getDataRange().getValues(), rr=-1, i;
+    for(i=1;i<rv.length;i++) if(String(rv[i][0])===String(id)){rr=i;break;}
+    if(rr<0) throw new Error('This item is no longer available to restore (the 14-day undo period has expired).');
+    var d=s.items.getDataRange().getValues(), row=-1;
+    for(i=1;i<d.length;i++) if(String(d[i][0])===String(id)){row=i;break;}
+    if(row<0) throw new Error('The original inventory record could not be found.');
+    var now=new Date();
+    d[row][2]=String(rv[rr][2]||'in'); d[row][3]=String(rv[rr][3]||HOME); d[row][4]=String(rv[rr][4]||''); d[row][5]=now;
+    s.items.getRange(row+1,1,1,6).setValues([d[row].slice(0,6)]);
+    s.retired.deleteRow(rr+1);
+    s.log.appendRow([now,id,'Restored from retired inventory',String(d[row][3]),String(by||'')]);
+  } finally { lock.releaseLock(); }
+  return load_();
+}
+
+/* Sets how often ONE item should be maintained. days = 0 clears it, so the item follows its type's interval. */
+function api_setItemInterval(pin, id, days, by) {
+  check_(pin);
+  days = Math.round(Number(days)) || 0;
+  if (days < 0 || days > 3650) throw new Error('Choose an interval between 1 day and 10 years.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), row = -1, i;
+    for (i = 1; i < d.length; i++) if (String(d[i][0]) === String(id)) { row = i; break; }
+    if (row < 0) throw new Error('Unknown item ' + id);
+    s.items.getRange(row + 1, 7).setValue(days || '');
+    s.log.appendRow([new Date(), id, days ? 'Maintenance interval set to every ' + fmtEvery_(days) : 'Maintenance interval cleared (follows type setting)', String(d[row][3]), String(by || '')]);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Mass maintenance interval for a whole type. days = 0 clears the type's interval.
+   override = true  : every item of the type loses its own interval and follows the type.
+   override = false : items that have their own interval keep it; only the rest follow the type. */
+function api_setTypeInterval(pin, code, days, override, by) {
+  check_(pin);
+  code = normCode_(code);
+  days = Math.round(Number(days)) || 0;
+  if (days < 0 || days > 3650) throw new Error('Choose an interval between 1 day and 10 years.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), t = s.types.getDataRange().getValues(), trow = -1, i;
+    for (i = 1; i < t.length; i++) if (normCode_(t[i][0]) === code) { trow = i; break; }
+    if (trow < 0) throw new Error('Unknown type ' + code);
+    s.types.getRange(trow + 1, 4).setValue(days || '');
+    var cleared = 0;
+    if (override) {
+      var d = s.items.getDataRange().getValues();
+      if (d.length > 1) {
+        var col = [];
+        for (i = 1; i < d.length; i++) {
+          var cur = d[i][6];
+          if (normCode_(d[i][1]) === code && (parseInt(cur, 10) || 0) > 0) { cur = ''; cleared++; }
+          col.push([cur]);
+        }
+        if (cleared) s.items.getRange(2, 7, col.length, 1).setValues(col);
+      }
+    }
+    s.log.appendRow([new Date(), '', 'Maintenance interval for type ' + code + (days ? ' set to every ' + fmtEvery_(days) : ' cleared') +
+      (override ? (cleared ? '; ' + cleared + ' individual setting' + (cleared === 1 ? '' : 's') + ' replaced' : '; no individual settings to replace') : '; individual settings kept'), '', String(by || '')]);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Checks in every item currently checked out to one site. Missing items are left alone. */
+function api_checkinSite(pin, site, by) {
+  check_(pin);
+  site = String(site || '').trim();
+  if (!site) throw new Error('Choose a site.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), now = new Date(), logRows = [], i;
+    for (i = 1; i < d.length; i++) {
+      if (String(d[i][2]) === 'out' && String(d[i][3]).trim().toLowerCase() === site.toLowerCase()) {
+        d[i][2] = 'in'; d[i][3] = HOME; d[i][5] = now;
+        logRows.push([now, d[i][0], 'Check in, all from ' + site, HOME, String(by || '')]);
+      }
+    }
+    if (!logRows.length) throw new Error('No items are checked out to ' + site + '.');
+    s.items.getRange(1, 1, d.length, 6).setValues(d.map(function (r) { return r.slice(0, 6); }));
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Books several items for a site on future days (start and end are yyyy-mm-dd, end inclusive).
+   An item can't be booked twice for overlapping days. */
+function api_book(pin, ids, site, start, end, note, by, title) {
+  check_(pin);
+  var tz = Session.getScriptTimeZone();
+  if (!ids || !ids.length) throw new Error('Choose at least one item.');
+  if (ids.length > 100) throw new Error('Book up to 100 items at a time.');
+  site = String(site || '').trim().slice(0, 60);
+  if (!site) throw new Error('Choose or type a site.');
+  start = String(start || '').trim();
+  end = String(end || '').trim();
+  if (!validDate_(start) || !validDate_(end)) throw new Error('Choose a start and an end date.');
+  if (end < start) throw new Error('The end date is before the start date.');
+  if (start < todayStr_(tz)) throw new Error('A booking must start today or later.');
+  if (daysBetween_(start, end) > 365) throw new Error('A booking can be at most a year long.');
+  note = String(note || '').trim().slice(0, 200);
+  title = String(title || '').trim().slice(0, 80);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), d = s.items.getDataRange().getValues(), live = {}, want = {}, i;
+    for (i = 1; i < d.length; i++) if (d[i][0] && d[i][2] !== 'retired') live[String(d[i][0])] = 1;
+    var list = [];
+    ids.forEach(function (x) {
+      x = String(x);
+      if (!live[x]) throw new Error('Unknown item ' + x);
+      if (!want[x]) { want[x] = 1; list.push(x); }
+    });
+    var n = s.book.getLastRow(), clashes = [];
+    if (n > 1) {
+      var v = s.book.getRange(2, 1, n - 1, 9).getValues();
+      for (i = 0; i < v.length; i++) {
+        if (!want[String(v[i][1])]) continue;
+        var bs = dstr_(v[i][3], tz), be = dstr_(v[i][4], tz);
+        if (start <= be && end >= bs) clashes.push(v[i][1] + ' is already booked from ' + bs + ' to ' + be + ' (' + v[i][2] + ')');
+      }
+    }
+    if (clashes.length) {
+      throw new Error(clashes.slice(0, 5).join('; ') + (clashes.length > 5 ? '; and ' + (clashes.length - 5) + ' more' : '') + '.');
+    }
+    site = siteName_(s, site);
+    var group = Utilities.getUuid().slice(0, 8), now = new Date(), rows = [], logRows = [];
+    list.forEach(function (x) {
+      rows.push([group, x, site, start, end, String(by || ''), note, now, title]);
+      logRows.push([now, x, 'Booked ' + start + ' to ' + end, site, String(by || '')]);
+    });
+    s.book.getRange(s.book.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Adds items to, and/or takes items out of, an existing booking. The booking keeps its site and dates.
+   Taking out every item cancels the booking. */
+function api_editBooking(pin, group, addIds, removeIds, by) {
+  check_(pin);
+  group = String(group || '');
+  if (!group) throw new Error('Unknown booking.');
+  addIds = addIds || [];
+  removeIds = removeIds || [];
+  if (!addIds.length && !removeIds.length) throw new Error('Nothing to change.');
+  if (addIds.length > 100 || removeIds.length > 100) throw new Error('Change up to 100 items at a time.');
+  var tz = Session.getScriptTimeZone();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), n = s.book.getLastRow(), v = n > 1 ? s.book.getRange(2, 1, n - 1, 9).getValues() : [], mine = [], i;
+    for (i = 0; i < v.length; i++) if (String(v[i][0]) === group) mine.push(i);
+    if (!mine.length) throw new Error('That booking was not found. It may already be cancelled.');
+    var first = v[mine[0]], site = String(first[2]), start = dstr_(first[3], tz), end = dstr_(first[4], tz);
+    var inGroup = {};
+    mine.forEach(function (ix) { inGroup[String(v[ix][1])] = ix; });
+
+    var rm = {}, rmList = [];
+    removeIds.forEach(function (x) {
+      x = String(x);
+      if (inGroup.hasOwnProperty(x) && !rm[x]) { rm[x] = 1; rmList.push(x); }
+    });
+
+    var d = s.items.getDataRange().getValues(), live = {};
+    for (i = 1; i < d.length; i++) if (d[i][0] && d[i][2] !== 'retired') live[String(d[i][0])] = 1;
+    var add = {}, addList = [];
+    addIds.forEach(function (x) {
+      x = String(x);
+      if (!live[x]) throw new Error('Unknown item ' + x);
+      if (!inGroup.hasOwnProperty(x) && !add[x]) { add[x] = 1; addList.push(x); }
+    });
+
+    var clashes = [];
+    for (i = 0; i < v.length; i++) {
+      if (String(v[i][0]) === group || !add[String(v[i][1])]) continue;
+      var bs = dstr_(v[i][3], tz), be = dstr_(v[i][4], tz);
+      if (start <= be && end >= bs) clashes.push(v[i][1] + ' is already booked from ' + bs + ' to ' + be + ' (' + v[i][2] + ')');
+    }
+    if (clashes.length) {
+      throw new Error(clashes.slice(0, 5).join('; ') + (clashes.length > 5 ? '; and ' + (clashes.length - 5) + ' more' : '') + '.');
+    }
+    if (!rmList.length && !addList.length) throw new Error('Nothing to change.');
+
+    var now = new Date(), rows = [], logRows = [];
+    addList.forEach(function (x) {
+      rows.push([group, x, site, start, end, String(first[5]), String(first[6]), now, String(first[8] || '')]);
+      logRows.push([now, x, 'Added to booking ' + start + ' to ' + end, site, String(by || '')]);
+    });
+    rmList.forEach(function (x) {
+      logRows.push([now, x, 'Removed from booking ' + start + ' to ' + end, site, String(by || '')]);
+    });
+    if (rows.length) s.book.getRange(s.book.getLastRow() + 1, 1, rows.length, 9).setValues(rows);
+    rmList.map(function (x) { return inGroup[x] + 2; }).sort(function (a, b) { return b - a; }).forEach(function (r) { s.book.deleteRow(r); });
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Cancels a whole booking (every item in the group). */
+function api_cancelBooking(pin, group, by) {
+  check_(pin);
+  group = String(group || '');
+  if (!group) throw new Error('Unknown booking.');
+  var tz = Session.getScriptTimeZone();
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), n = s.book.getLastRow(), hit = [], logRows = [], now = new Date(), i;
+    if (n > 1) {
+      var v = s.book.getRange(2, 1, n - 1, 9).getValues();
+      for (i = 0; i < v.length; i++) {
+        if (String(v[i][0]) === group) {
+          hit.push(i + 2);
+          logRows.push([now, v[i][1], 'Booking cancelled (' + dstr_(v[i][3], tz) + ' to ' + dstr_(v[i][4], tz) + ')', String(v[i][2]), String(by || '')]);
+        }
+      }
+    }
+    if (!hit.length) throw new Error('That booking was not found. It may already be cancelled.');
+    for (i = hit.length - 1; i >= 0; i--) s.book.deleteRow(hit[i]);
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Adds a new equipment type. Its items (CODE-01 ... CODE-nn) are created automatically. */
+function api_addType(pin, code, name, units) {
+  check_(pin);
+  code = normCode_(code);
+  if (!/^[A-Z][A-Z0-9]{0,11}$/.test(code)) throw new Error('The code must start with a letter and use only letters and numbers (up to 12).');
+  name = String(name || '').trim() || code;
+  units = Math.max(1, Math.min(200, parseInt(units, 10) || 1));
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), t = s.types.getDataRange().getValues();
+    for (var i = 1; i < t.length; i++) if (normCode_(t[i][0]) === code) throw new Error('The code ' + code + ' is already used.');
+    s.types.appendRow([code, name, units]);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Adds n more units to an existing type. */
+function api_addUnits(pin, code, n) {
+  check_(pin);
+  code = normCode_(code);
+  n = Math.max(1, Math.min(50, parseInt(n, 10) || 1));
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), t = s.types.getDataRange().getValues(), row = -1, i;
+    for (i = 1; i < t.length; i++) if (normCode_(t[i][0]) === code) { row = i; break; }
+    if (row < 0) throw new Error('Unknown type ' + code);
+    var d = s.items.getDataRange().getValues(), count = 0;
+    for (i = 1; i < d.length; i++) if (String(d[i][1]) === code) count++;
+    var cur = parseInt(t[row][2], 10) || 0;
+    s.types.getRange(row + 1, 3).setValue(Math.max(cur, count) + n);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* op: 'add' or 'remove'. Removing a site does not touch items currently logged at it. */
+function api_sites(pin, op, name) {
+  check_(pin);
+  name = String(name || '').trim();
+  if (!name) throw new Error('Enter a site name.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), v = s.sites.getDataRange().getValues(), idx = -1, count = 0, i;
+    for (i = 1; i < v.length; i++) {
+      if (String(v[i][0]).trim()) count++;
+      if (String(v[i][0]).trim().toLowerCase() === name.toLowerCase()) idx = i;
+    }
+    if (op === 'add') {
+      if (idx >= 0) throw new Error('That site already exists.');
+      s.sites.appendRow([name]);
+    } else if (op === 'remove') {
+      if (idx < 0) throw new Error('Site not found.');
+      if (count <= 1) throw new Error('Keep at least one site.');
+      s.sites.deleteRow(idx + 1);
+    } else {
+      throw new Error('Unknown action');
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* names: {CODE: 'New name'}. Renames types on the Types tab. (sites is optional and replaces the whole Sites list.) */
+function api_config(pin, names, sites) {
+  check_(pin);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), i;
+    var t = s.types.getDataRange().getValues();
+    for (i = 1; i < t.length; i++) {
+      var c = normCode_(t[i][0]);
+      if (names && names[c] && String(names[c]).trim()) s.types.getRange(i + 1, 2).setValue(String(names[c]).trim());
+    }
+    if (sites && sites.length) {
+      var clean = sites.map(function (x) { return String(x).trim(); }).filter(Boolean);
+      if (clean.length) {
+        if (s.sites.getLastRow() > 1) s.sites.getRange(2, 1, s.sites.getLastRow() - 1, 1).clearContent();
+        s.sites.getRange(2, 1, clean.length, 1).setValues(clean.map(function (x) { return [x]; }));
+      }
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+/* Changes a booking's name and/or dates. All its items move together and can't clash with other bookings. */
+function api_updateBooking(pin, group, start, end, title, by) {
+  check_(pin);
+  group = String(group || '');
+  if (!group) throw new Error('Unknown booking.');
+  start = String(start || '').trim();
+  end = String(end || '').trim();
+  title = String(title || '').trim().slice(0, 80);
+  if (!validDate_(start) || !validDate_(end)) throw new Error('Choose a start and an end date.');
+  if (end < start) throw new Error('The end date is before the start date.');
+  var tz = Session.getScriptTimeZone(), today = todayStr_(tz);
+  if (end < today) throw new Error('A booking cannot end in the past.');
+  if (daysBetween_(start, end) > 365) throw new Error('A booking can be at most a year long.');
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var s = init_(), n = s.book.getLastRow(), v = n > 1 ? s.book.getRange(2, 1, n - 1, 9).getValues() : [], mine = [], i;
+    for (i = 0; i < v.length; i++) if (String(v[i][0]) === group) mine.push(i);
+    if (!mine.length) throw new Error('That booking was not found. It may already be cancelled.');
+    var first = v[mine[0]], site = String(first[2]);
+    var oldStart = dstr_(first[3], tz), oldEnd = dstr_(first[4], tz), oldTitle = String(first[8] || '');
+    var datesChanged = start !== oldStart || end !== oldEnd, titleChanged = title !== oldTitle;
+    if (!datesChanged && !titleChanged) throw new Error('Nothing to change.');
+    if (datesChanged && start < today && start !== oldStart) throw new Error('A new start date must be today or later.');
+    if (datesChanged) {
+      var inGroup = {}, clashes = [];
+      mine.forEach(function (k) { inGroup[String(v[k][1])] = 1; });
+      for (i = 0; i < v.length; i++) {
+        if (String(v[i][0]) === group || !inGroup[String(v[i][1])]) continue;
+        var bs = dstr_(v[i][3], tz), be = dstr_(v[i][4], tz);
+        if (start <= be && end >= bs) clashes.push(v[i][1] + ' is already booked from ' + bs + ' to ' + be + ' (' + v[i][2] + ')');
+      }
+      if (clashes.length) {
+        throw new Error(clashes.slice(0, 5).join('; ') + (clashes.length > 5 ? '; and ' + (clashes.length - 5) + ' more' : '') + '.');
+      }
+    }
+    var now = new Date(), parts = [], logRows = [];
+    if (datesChanged) parts.push('dates ' + oldStart + ' to ' + oldEnd + ' changed to ' + start + ' to ' + end);
+    if (titleChanged) parts.push('name set to "' + title + '"');
+    mine.forEach(function (k) {
+      v[k][3] = start;
+      v[k][4] = end;
+      v[k][8] = title;
+      logRows.push([now, v[k][1], 'Booking changed: ' + parts.join('; '), site, String(by || '')]);
+    });
+    s.book.getRange(2, 1, n - 1, 9).setValues(v);
+    s.log.getRange(s.log.getLastRow() + 1, 1, logRows.length, 5).setValues(logRows);
+  } finally {
+    lock.releaseLock();
+  }
+  return load_();
+}
+
+var INV_HEAD = ['ID', 'Name', 'Current location', 'RFID code', 'Last used by', 'Last used', 'Next booking', 'Last maintenance', 'Maintenance every', 'Next maintenance due'];
+
+function hash_(str) {
+  var h1 = 0xdeadbeef, h2 = 0x41c6ce57, i, ch;
+  for (i = 0; i < str.length; i++) {
+    ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/* Keeps the "Inventory" tab up to date: one row per current item. It is only rebuilt when something it shows has changed. */
+function refreshInventory_(s, tz, types, items, upcoming, md, force) {
+  try {
+    var existed = !!DB.sheets['Inventory'];
+    var sig = hash_(JSON.stringify([todayStr_(tz), items, types, upcoming, md, s.log.getLastRow(), s.maint.getLastRow()]));
+    var props = PropertiesService.getScriptProperties();
+    if (!force && existed && props.getProperty('invSig') === sig) return;
+    var tn = {}, lastUse = {}, lastM = {}, nb = {}, n, v, i;
+    types.forEach(function (t) { tn[t.code] = t.name; });
+    n = s.log.getLastRow();
+    if (n > 1) {
+      v = s.log.getRange(2, 1, n - 1, 5).getValues();
+      for (i = 0; i < v.length; i++) {
+        if (String(v[i][2]) === 'Check out') lastUse[String(v[i][1])] = {at: v[i][0], by: String(v[i][4])};
+      }
+    }
+    n = s.maint.getLastRow();
+    if (n > 1) {
+      v = s.maint.getRange(2, 1, n - 1, 7).getValues();
+      for (i = 0; i < v.length; i++) {
+        var dd = dstr_(v[i][3], tz), mid = String(v[i][1]);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dd) && (!lastM[mid] || dd > lastM[mid])) lastM[mid] = dd;
+      }
+    }
+    upcoming.forEach(function (b) {
+      var c = nb[b.id];
+      if (!c || b.s < c.s || (b.s === c.s && b.e < c.e)) nb[b.id] = b;
+    });
+    var mdMap = {};
+    (md || []).forEach(function (x) { mdMap[x.id] = x; });
+    var rows = items.map(function (it) {
+      var u = lastUse[it.id], b = nb[it.id], mm = mdMap[it.id] || {};
+      return [
+        it.id,
+        tn[it.type] || it.type,
+        it.site + (it.status === 'missing' ? ' (missing)' : ''),
+        it.rfid || '',
+        u ? u.by : '',
+        u && u.at instanceof Date ? Utilities.formatDate(u.at, tz, 'yyyy-MM-dd HH:mm') : '',
+        b ? b.s + ' to ' + b.e + ' · ' + (b.t ? b.t + ' (' + b.site + ')' : b.site) : '',
+        lastM[it.id] || '',
+        mm.every ? fmtEvery_(mm.every) + (mm.src === 'type' ? ' (type)' : '') : '',
+        mm.due || ''
+      ];
+    });
+    var sh = sheet_('Inventory', INV_HEAD);
+    sh.rows = [INV_HEAD.slice()].concat(rows);
+    DB.dirty = true;
+    props.setProperty('invSig', sig);
+  } catch (e) {}
+}
+
+/* Returns the Inventory tab as CSV text, for copying. */
+function api_inventoryCsv(pin) {
+  check_(pin);
+  load_();
+  var sh = DB.sheets['Inventory'];
+  if (!sh) return '';
+  return sh.rows.map(function (r) {
+    return r.map(function (c) { return '"' + String(c === undefined ? '' : c).replace(/"/g, '""') + '"'; }).join(',');
+  }).join('\n');
+}
+
+/* ---- storage glue ---- */
+var TS = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/;
+function parseCell(v) {
+  var m = typeof v === 'string' ? TS.exec(v) : null;
+  return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : v;
+}
+function fmtCell(v) {
+  return v instanceof Date ? Utilities.formatDate(v, 'local', 'yyyy-MM-dd HH:mm:ss') : v;
+}
+var api = {};
+api.api_act = api_act;
+api.api_actMany = api_actMany;
+api.api_addMaint = api_addMaint;
+api.api_addType = api_addType;
+api.api_addUnits = api_addUnits;
+api.api_book = api_book;
+api.api_cancelBooking = api_cancelBooking;
+api.api_checkinSite = api_checkinSite;
+api.api_config = api_config;
+api.api_deleteRetiredMany = api_deleteRetiredMany;
+api.api_deleteType = api_deleteType;
+api.api_editBooking = api_editBooking;
+api.api_history = api_history;
+api.api_inventoryCsv = api_inventoryCsv;
+api.api_load = api_load;
+api.api_maint = api_maint;
+api.api_renameItem = api_renameItem;
+api.api_renameType = api_renameType;
+api.api_restoreMany = api_restoreMany;
+api.api_restoreRetired = api_restoreRetired;
+api.api_retireMany = api_retireMany;
+api.api_setItemInterval = api_setItemInterval;
+api.api_setTypeInterval = api_setTypeInterval;
+api.api_sites = api_sites;
+api.api_updateBooking = api_updateBooking;
+return {
+  api: api,
+  setSheets: function (map) {
+    DB.sheets = {}; DB.pending = [];
+    Object.keys(map).forEach(function (n) { var sh = new Sheet(n); sh.rows = map[n].map(function (r) { return r.map(parseCell); }); DB.sheets[n] = sh; });
+    DB.dirty = false;
+  },
+  initEmpty: function () { DB.sheets = {}; DB.pending = []; init_(); DB.dirty = true; },
+  toAoa: function () {
+    var out = {}; Object.keys(DB.sheets).forEach(function (n) { out[n] = DB.sheets[n].rows.map(function (r) { return r.map(fmtCell); }); });
+    return out;
+  },
+  isDirty: function () { return DB.dirty || DB.pending.length > 0; },
+  clearDirty: function () { DB.dirty = false; },
+  takePending: function () { var p = DB.pending; DB.pending = []; return p; }
+};
+})();
+
+</script>
+<script>
+
+var Backend=(function(){
+ var FILE='Gear Inventory.xlsx',root=null,fileH=null,lastMod=-1,queue=Promise.resolve(),saved=null;
+ function idb(){return new Promise(function(res,rej){var q=indexedDB.open('gear-inventory',1);q.onupgradeneeded=function(){q.result.createObjectStore('kv')};q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}})}
+ function kv(mode,fn){return idb().then(function(db){return new Promise(function(res,rej){var t=db.transaction('kv',mode),r=fn(t.objectStore('kv'));t.oncomplete=function(){res(r&&r.result)};t.onerror=function(){rej(t.error)}})})}
+ async function reload(){
+  var f=await fileH.getFile();
+  if(f.size===0){Core.initEmpty();await writeDb();return}
+  var buf=await f.arrayBuffer(),wb=XLSX.read(buf,{type:'array'}),map={};
+  wb.SheetNames.forEach(function(n){map[n]=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true})});
+  Core.setSheets(map);lastMod=f.lastModified}
+ async function writeDb(){
+  try{
+   var pend=Core.takePending();
+   if(pend.length){var dir=await root.getDirectoryHandle('Maintenance PDFs',{create:true});
+    for(var i=0;i<pend.length;i++){var ph=await dir.getFileHandle(pend[i].name,{create:true}),pw=await ph.createWritable();await pw.write(pend[i].bytes);await pw.close()}}
+   var aoa=Core.toAoa(),wb=XLSX.utils.book_new();
+   Object.keys(aoa).forEach(function(n){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa[n]),n.slice(0,31))});
+   var out=XLSX.write(wb,{type:'array',bookType:'xlsx'}),w=await fileH.createWritable();
+   await w.write(out);await w.close();
+   var f=await fileH.getFile();lastMod=f.lastModified;Core.clearDirty()
+  }catch(e){var w=new Error('Could not save to the workbook. If it is open in Excel, close it and try again. ('+((e&&e.message)||e)+')');w.retry=true;throw w}}
+ return {
+  loadSaved:function(){return kv('readonly',function(s){return s.get('dir')}).then(function(h){saved=h||null;return saved}).catch(function(){return null})},
+  saveHandle:function(h){return kv('readwrite',function(s){return s.put(h,'dir')}).catch(function(){})},
+  connect:async function(h){root=h;fileH=await h.getFileHandle(FILE,{create:true});lastMod=-1;await reload()},
+  onWait:null,
+  run:function(fn,args){
+   var self=this;
+   var p=queue.then(async function(){
+    for(var att=0;;att++){
+     try{
+      var f=await fileH.getFile();
+      if(f.lastModified!==lastMod)await reload();
+      var a=Core.api[fn];if(!a)throw new Error('Unknown action '+fn);
+      var res=a.apply(null,args);
+      if(Core.isDirty()){
+       var f2=await fileH.getFile();
+       if(f2.lastModified!==lastMod){var c=new Error('Someone else saved at the same moment.');c.retry=true;throw c}
+       await writeDb()}
+      return res
+     }catch(e){
+      lastMod=-1;
+      if(e&&e.retry&&att<8){
+       if(self.onWait)self.onWait(att+1);
+       await new Promise(function(r){setTimeout(r,400+Math.random()*900*(att+1))});
+       continue}
+      if(e&&e.retry)e=new Error('The workbook is busy with other updates. Nothing was changed. Please try again in a moment.');
+      throw e}}});
+   queue=p.catch(function(){});return p},
+  openPdf:async function(name){
+   var w=window.open('','_blank');
+   try{var dir=await root.getDirectoryHandle('Maintenance PDFs'),fh=await dir.getFileHandle(name),f=await fh.getFile(),u=URL.createObjectURL(f);
+    if(w)w.location=u;else window.open(u)}
+   catch(e){if(w)w.close();note('Could not open that PDF. It may have been moved or deleted.',false,'error')}}
+ }
+})();
+
+</script>
+<script>
+var CFG={url:/^https?:$/.test(location.protocol)?location.origin+location.pathname:'',id:new URLSearchParams(location.search).get('id')||'',pin:false};
+var HOME='Warehouse';
+var S={types:[],sites:[],items:[],log:[],bookings:[],retired:[],maint:[]},loaded=false,cur='inv',filt='all',sfilt='all',pin='',busy=false,opened=false,started=false;
+var H={},M={},curId='',invMode='current',retireArmed=false,retireTimer=0,restoreSel={},restoreArmed=false,deleteRetiredArmed=false;
+var sel={},msite='';
+var bk={site:'',start:'',end:'',note:'',title:'',tf:'all'},bview='list',calDay='',armedC='',armCT=0;
+var editG='',esel={},etf='all',armedR='',armRT=0,armedRC='',armRCT=0,armedDeleteType='',armedM='',mflt={t:'all',s:'sched'};
+var ed={s:'',e:'',t:''},isearch='',logN=20,logP=0,logSearch='',logAction='all';
+var stack=[];
+var cal={y:new Date().getFullYear(),m:new Date().getMonth()};
+var MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+var MF=['January','February','March','April','May','June','July','August','September','October','November','December'];
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function tname(c){var t=S.types.filter(function(x){return x.code===c})[0];return t?t.name:c}
+function stClass(s){return s==='in'?'in':(s==='missing'?'miss':'out')}
+function stText(s){return s==='in'?'In stock':(s==='missing'?'Missing':'Out')}
+function qrUrl(id){return CFG.url?CFG.url+'?id='+encodeURIComponent(id):'GEAR:'+id}
+function qr(id){var q=qrcode(0,'M');q.addData(qrUrl(id));q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}
+function norm(v){
+ v=String(v).trim();var m=v.match(/[?&]id=([^&#]+)/);if(m)v=decodeURIComponent(m[1]);
+ return v.replace(/^GEAR:/i,'').toUpperCase()}
+function search(v){
+ v=norm(v);if(!v)return[];
+ var ex=S.items.filter(function(i){return i.id===v||(i.rfid&&i.rfid.toUpperCase()===v)});
+ if(ex.length)return ex;
+ return S.items.filter(function(i){
+  return i.id.indexOf(v)>-1||tname(i.type).toUpperCase().indexOf(v)>-1})}
+function find(v){var r=search(v);return r.length===1?r[0]:null}
+function note(m,keep,kind){
+ var b=$('bn');
+ if(b){b.classList.remove('hide');b.textContent=m}
+ var f=$('feedback');
+ var type=kind||(/^Error:/i.test(m)?'error':(/duplicate|already done|repeated action|within 30 seconds/i.test(m)?'warning':(/^(Saving|Loading|Refreshing|Building|Reading|Uploading|Waiting)/i.test(m)?'working':'success')));
+ if(f){
+  f.className=type;
+  f.replaceChildren();
+  var mark=document.createElement('span');
+  mark.className=type==='working'?'feedback-spinner':'feedback-icon';
+  if(type!=='working')mark.textContent=type==='success'?'✓':(type==='warning'?'⚠':'!');
+  var message=document.createElement('span');message.textContent=m;
+  f.appendChild(mark);f.appendChild(message);
+ }
+ clearTimeout(note.t);
+ if(!keep)note.t=setTimeout(function(){if(f)f.classList.add('hide');if(loaded&&b)b.classList.add('hide')},type==='warning'||type==='error'?8500:4500);
+}
+function clearFeedback(){var f=$('feedback');if(f)f.classList.add('hide')}
+
+function who(){
+ var by=$('who').value.trim();
+ if(!by){note('Enter your name at the top first.');$('who').focus();return ''}
+ try{localStorage.setItem('gear-name',by)}catch(x){}
+ return by}
+
+/* dates */
+function pad(n){return n<10?'0'+n:''+n}
+function ymd(y,m,d){return y+'-'+pad(m+1)+'-'+pad(d)}
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+function daysTo(d){return Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5)}
+function fd(d){var p=d.split('-');return (+p[2])+' '+MN[+p[1]-1]+' '+p[0]}
+function fs(d){var p=d.split('-');return (+p[2])+' '+MN[+p[1]-1]}
+function range(s,e){return s===e?fd(s):fd(s)+' to '+fd(e)}
+function hue(site){var h=0;for(var i=0;i<site.length;i++)h=(h*31+site.charCodeAt(i))%360;return h}
+function evStyle(site){var h=hue(site);return 'background:hsla('+h+',65%,50%,.25);border-left:3px solid hsl('+h+',65%,45%)'}
+
+function call(fn,args,ok,fail){
+ busy=true;
+ Backend.run(fn,[pin].concat(args)).then(function(d){busy=false;ok(d)},function(e){
+  busy=false;if($('ma'))$('ma').disabled=false;
+  if(fail)fail(e);
+  var m=(e&&e.message)||String(e);
+  note(m.indexOf('DUPLICATE ACTION:')===0?m.replace(/^DUPLICATE ACTION:\s*/, '\u26a0 '):'Error: '+m,false,m.indexOf('DUPLICATE ACTION:')===0?'warning':'error');
+ });
+}
+function apply(d){
+ d.bookings=d.bookings||[];d.retired=d.retired||[];d.maint=d.maint||[];
+ S=d;loaded=true;$('bn').classList.add('hide');
+ if($('feedback')&&$('feedback').classList.contains('working')&&!savingNow)clearFeedback();
+ $('sitedl').innerHTML=S.sites.map(function(s){return '<option value="'+esc(s)+'">'}).join('');
+ var ids={};S.items.forEach(function(i){ids[i.id]=1});
+ Object.keys(sel).forEach(function(id){if(!ids[id])delete sel[id]});
+ draw();
+ if(CFG.id&&!opened){opened=true;cur='scan';show();$('code').value=CFG.id;lookup()}
+}
+function refresh(manual){call('api_load',[],function(d){apply(d);if(manual)note('Inventory refreshed successfully.',false,'success')})}
+var savingNow=false;
+function save(fn,args,msg,after){
+ if(savingNow){note('An action is already saving. Please do not tap twice.',false,'warning');return}
+ savingNow=true;note('Saving changes…',true,'working');
+ call(fn,args,function(d){
+  savingNow=false;H={};sel={};esel={};
+  apply(d);if(after)after();note('Saved successfully — '+msg,false,'success');
+ },function(){savingNow=false});
+}
+
+/* ---- Navigation ---- */
+var tabs=[['inv','Inventory'],['book','Bookings'],['sites','Sites'],['log','Log'],['set','Setup']];
+var viewIds=['inv','book','sites','scan','labels','log','set'];
+function go(t,code){
+ if(t===cur&&code==null)return;
+ cur=t;
+ if(code!=null)$('code').value=code;
+ show();
+ if(t==='scan'&&code!=null)lookup();
+}
+function nav(){
+ var n=$('nav');n.innerHTML='';
+ tabs.forEach(function(t){
+  var b=document.createElement('button');
+  b.textContent=t[1];
+  if(t[0]===cur||(t[0]==='set'&&(cur==='scan'||cur==='labels')))b.className='on';
+  b.onclick=function(){go(t[0])};
+  n.appendChild(b);
+ });
+}
+function show(){viewIds.forEach(function(t){$('v-'+t).classList.toggle('hide',t!==cur)});nav();draw();if(cur!=='scan')stopCam()}
+function inField(el){return el&&el.tagName==='INPUT'}
+function up(t,root,fn){while(t&&t!==root){if(fn(t))return t;t=t.parentNode}return null}
+function draw(){
+ var a=document.activeElement;
+ if(cur==='inv'&&!(a&&a.id==='msite'))inv();
+ if(cur==='book'&&!(inField(a)&&$('v-book').contains(a)))bookView();
+ if(cur==='sites')sitesView();if(cur==='labels')labels();if(cur==='log')log();if(cur==='set')setup();
+ if(cur==='scan'&&$('res').innerHTML&&!(inField(a)&&$('res').contains(a)))lookup();
+}
+
+/* ---- Searchable site boxes ---- */
+function matchSite(v){
+ v=String(v||'').trim().toLowerCase();if(!v)return '';
+ var m=S.sites.filter(function(s){return s.toLowerCase()===v})[0];
+ return m||''}
+function hintTxt(v){
+ v=String(v||'').trim();
+ return v&&!matchSite(v)?'New site, it will be added.':''}
+function siteInput(id,val){
+ return '<input id="'+id+'" data-site list="sitedl" placeholder="Search or type a site" maxlength="60" autocomplete="off" value="'+esc(val)+'" style="min-width:190px"><span class="sub" id="'+id+'h" style="margin:0">'+hintTxt(val)+'</span>'}
+/* Returns the site typed or chosen in the box, or null if it is empty. */
+function pickSite(id){
+ var v=$(id).value.trim();
+ if(!v){note('Choose or type a site first.');$(id).focus();return null}
+ return matchSite(v)||v}
+document.addEventListener('input',function(e){
+ var t=e.target;
+ if(t&&t.dataset&&t.dataset.site!==undefined){var h=$(t.id+'h');if(h)h.textContent=hintTxt(t.value)}});
+function plural(n,w){return n+' '+w+(n===1?'':'s')}
+
+/* ---- Maintenance intervals ---- */
+function mult(u){return {days:1,weeks:7,months:30,years:365}[u]||1}
+function fmtEvery(d){
+ d=+d||0;if(!d)return '';
+ var u=[[365,'year'],[30,'month'],[7,'week']];
+ for(var i=0;i<u.length;i++){if(d%u[i][0]===0){var n=d/u[i][0];return n+' '+u[i][1]+(n===1?'':'s')}}
+ return d+' day'+(d===1?'':'s')}
+function splitEvery(d){
+ d=+d||0;if(!d)return {n:'',u:'months'};
+ var u=[[365,'years'],[30,'months'],[7,'weeks']];
+ for(var i=0;i<u.length;i++){if(d%u[i][0]===0)return {n:d/u[i][0],u:u[i][1]}}
+ return {n:d,u:'days'}}
+function unitSel(id,val,extra){
+ return '<select id="'+id+'"'+(extra||'')+'>'+['days','weeks','months','years'].map(function(u){return '<option value="'+u+'"'+(u===val?' selected':'')+'>'+u+'</option>'}).join('')+'</select>'}
+function dueInfo(m){
+ if(!m.every&&!m.due)return {k:'none',n:null};
+ if(!m.due)return {k:'never',n:null};
+ var n=daysTo(m.due);return {k:n<0?'over':(n<=30?'soon':'ok'),n:n}}
+function dueTag(i){
+ if(i.k==='never')return '<span class="tag out">Not yet maintained</span>';
+ if(i.k==='none')return '<span class="sub">–</span>';
+ var n=i.n,c=n<0?'miss':(n<=30?'out':'in');
+ return '<span class="tag '+c+'">'+(n<0?'Overdue by '+plural(-n,'day'):(n===0?'Due today':'In '+plural(n,'day')))+'</span>'}
+function invBtns(){
+ var od=S.maint.filter(function(m){return dueInfo(m).k==='over'}).length;
+ return '<button class="b'+(invMode==='current'?' p':'')+'" id="showCurrent">Current Inventory</button><button class="b'+(invMode==='retired'?' p':'')+'" id="showRetired">Retired Inventory ('+S.retired.length+')</button><button class="b'+(invMode==='maint'?' p':'')+'" id="showMaint">Maintenance chart'+(od?' ('+od+' overdue)':'')+'</button>'}
+function bindInvBtns(){
+ $('showCurrent').onclick=function(){invMode='current';sel={};restoreSel={};restoreArmed=false;deleteRetiredArmed=false;retireArmed=false;inv()};
+ $('showRetired').onclick=function(){invMode='retired';sel={};retiredView()};
+ $('showMaint').onclick=function(){invMode='maint';sel={};maintView()}}
+function yearBand(months){
+ var g=[];
+ months.forEach(function(m){if(g.length&&g[g.length-1].y===m.y)g[g.length-1].n++;else g.push({y:m.y,n:1})});
+ return '<div style="display:flex;gap:6px;margin-top:6px"><div style="flex:1"></div>'+g.map(function(x,i){
+  return '<div style="flex:'+x.n+';text-align:center;font-size:12px;font-weight:600;padding:3px 0;border-top:3px solid var(--'+(i%2?'out':'ac')+');color:var(--mu)">'+x.y+'</div>'}).join('')+'</div>'}
+function maintView(){
+ var rows=S.maint.filter(function(m){return mflt.t==='all'||m.type===mflt.t}).map(function(m){return {m:m,d:dueInfo(m)}});
+ var cnt={over:0,soon:0,ok:0,never:0,none:0};rows.forEach(function(r){cnt[r.d.k]++});
+ var list=rows.filter(function(r){var s=mflt.s;return s==='all'||(s==='sched'?r.d.k!=='none':r.d.k===s)});
+ list.sort(function(a,b){var x=a.m.due||'9999',y=b.m.due||'9999';return x<y?-1:(x>y?1:(a.m.id<b.m.id?-1:1))});
+ var h='<div class="card"><div class="row">'+invBtns()+'<span style="flex:1"></span><select id="mft"><option value="all">All types</option>';
+ S.types.forEach(function(t){h+='<option value="'+esc(t.code)+'"'+(mflt.t===t.code?' selected':'')+'>'+esc(t.name)+'</option>'});
+ h+='</select><select id="mfs">';
+ [['sched','Scheduled items'],['over','Overdue'],['soon','Due within 30 days'],['ok','Due later'],['never','Not yet maintained'],['none','No schedule set'],['all','Everything']].forEach(function(o){h+='<option value="'+o[0]+'"'+(mflt.s===o[0]?' selected':'')+'>'+o[1]+'</option>'});
+ h+='</select></div><div class="stats">'+[['over','miss','Overdue'],['soon','out','Due within 30 days'],['ok','in','Due later'],['never','out','Not yet maintained'],['none','','No schedule']].map(function(t){return '<div class="stat"><div class="sn '+t[1]+'">'+cnt[t[0]]+'</div><div class="sl">'+t[2]+'</div></div>'}).join('')+'</div>'
+  +'<p class="sub" style="margin:8px 0 0">Next due = the last Maintenance record + the recommended interval. Set intervals for a whole type in Setup, or for one item on its page. Tap a row to open the item.</p></div>';
+ var months=[],now=new Date(),i;
+ for(i=0;i<12;i++){var dm=new Date(now.getFullYear(),now.getMonth()+i,1);months.push({k:dm.getFullYear()+'-'+pad(dm.getMonth()+1),l:MN[dm.getMonth()],y:dm.getFullYear(),c:0,col:'var(--ac)'})}
+ rows.forEach(function(r){if(r.m.due&&r.d.n>=0){var k=r.m.due.slice(0,7);months.forEach(function(x){if(x.k===k)x.c++})}});
+ var cols=[{l:'Overdue',c:cnt.over,col:'var(--miss)'}].concat(months),mx=Math.max.apply(null,cols.map(function(c){return c.c}).concat([1]));
+ h+='<div class="card"><b>Maintenance due by month</b><div class="mchart">'+cols.map(function(c){return '<div class="mcol"><span class="mn">'+c.c+'</span><div class="mb" style="height:'+Math.round(c.c/mx*70)+'px;background:'+c.col+'"></div><span class="ml">'+esc(c.l)+'</span></div>'}).join('')+'</div>'+yearBand(months)+'</div>';
+ var B=[['over','Overdue'],['w','Due within 7 days'],['m','Due in 8 to 30 days'],['q','Due in 31 to 90 days'],['l','Due later'],['never','No maintenance recorded yet'],['none','No schedule set']];
+ function bucket(r){var k=r.d.k;if(k==='over'||k==='never'||k==='none')return k;var n=r.d.n;return n<=7?'w':(n<=30?'m':(n<=90?'q':'l'))}
+ var any=false;
+ B.forEach(function(b){
+  var g=list.filter(function(r){return bucket(r)===b[0]});if(!g.length)return;any=true;
+  h+='<div class="card sc"><b>'+b[1]+' ('+g.length+')</b><table><thead><tr><th>ID</th><th>Type</th><th>Last maintenance</th><th>Repeats every</th><th>Next due</th><th>Status</th></tr></thead><tbody>';
+  g.forEach(function(r){var m=r.m;
+   h+='<tr class="r" data-id="'+esc(m.id)+'"><td><b>'+esc(m.id)+'</b></td><td>'+esc(tname(m.type))+'</td><td>'+(m.last?esc(fd(m.last)):'<span class="sub">–</span>')+'</td><td>'+(m.every?esc(fmtEvery(m.every))+' <span class="sub" style="margin:0">('+(m.src==='item'?'this item':'type setting')+')</span>':(m.src==='manual'?'<span class="sub">date entered by hand</span>':'<span class="sub">–</span>'))+'</td><td>'+(m.due?esc(fd(m.due)):'<span class="sub">–</span>')+'</td><td>'+dueTag(r.d)+'</td></tr>'});
+  h+='</tbody></table></div>'});
+ if(!any)h+='<div class="card">'+(loaded?'Nothing to show for these filters. Set a recommended interval for a type in Setup, or for one item on its page.':'Loading…')+'</div>';
+ $('v-inv').innerHTML=h;
+ bindInvBtns();
+ $('mft').onchange=function(){mflt.t=this.value;maintView()};
+ $('mfs').onchange=function(){mflt.s=this.value;maintView()};
+ Array.prototype.forEach.call($('v-inv').querySelectorAll('tr.r'),function(r){r.onclick=function(){go('scan',r.dataset.id)}});
+}
+/* Recommended-maintenance box on an item's page */
+function schedHtml(it){
+ var m=S.maint.filter(function(x){return x.id===it.id})[0]||{every:0,src:'',last:'',due:''};
+ var ty=S.types.filter(function(t){return t.code===it.type})[0],tmi=ty?ty.mi||0:0,sp=splitEvery(it.mi||0);
+ var h='<div class="mbox"><div><b>Recommended maintenance:</b> '+(m.every?'every '+esc(fmtEvery(m.every))+' <span class="sub" style="margin:0">('+(m.src==='item'?'set for this item':'type setting')+')</span>':'<span class="sub">no schedule set</span>')+'</div>';
+ if(m.every||m.due){
+  if(m.due)h+='<div style="margin-top:4px">Next maintenance due <b>'+esc(fd(m.due))+'</b> '+dueTag(dueInfo(m))+'</div>';
+  else h+='<div style="margin-top:4px" class="sub">No maintenance recorded yet. Add a Maintenance record below to start the schedule.</div>'}
+ h+='<div class="row" style="margin-top:8px"><span class="sub" style="margin:0">This item every</span><input id="mvn" type="number" min="1" max="3650" placeholder="–" value="'+esc(sp.n)+'" data-o="'+esc(sp.n)+'" style="width:80px">'+unitSel('mvu',sp.u,' data-o="'+sp.u+'"')+'<button class="b p" id="mvs">Save for this item</button><button class="b" id="mvc"'+(it.mi?'':' disabled')+'>Use type setting</button></div>'
+  +'<p class="sub" style="margin:6px 0 0">Type setting: '+(tmi?'every '+esc(fmtEvery(tmi)):'none')+'. Change it for the whole type in Setup.</p></div>';
+ return h}
+
+/* ---- Inventory ---- */
+function nextBookings(){
+ var m={};
+ S.bookings.forEach(function(b){if(!m[b.id]||b.s<m[b.id].s)m[b.id]=b});
+ return m}
+function inv(){
+ if(invMode==='retired'){retiredView();return}
+ if(invMode==='maint'){maintView();return}
+ if(!S.items.length){$('v-inv').innerHTML='<div class="card"><div class="row">'+invBtns()+'</div>'+(loaded?'No items found in the sheet.':'Loading…')+'</div>';bindInvBtns();return}
+ var out=S.items.filter(function(i){return i.status==='out'}).length;
+ var miss=S.items.filter(function(i){return i.status==='missing'});
+ var kf=(document.activeElement&&document.activeElement.id==='isr')?document.activeElement.selectionStart:-1;
+ var terms=isearch.toLowerCase().split(/\s+/).filter(Boolean);
+ var shown=S.items.filter(function(i){
+  if(!((filt==='all'||i.type===filt)&&(sfilt==='all'||i.status===sfilt)))return false;
+  if(!terms.length)return true;
+  var hay=[i.id,tname(i.type),stText(i.status),i.site,i.rfid||''].join(' ').toLowerCase();
+  return terms.every(function(w){return hay.indexOf(w)>-1})});
+ var nsel=Object.keys(sel).length,dis=nsel?'':' disabled',nb=nextBookings();
+ var h='<div class="card"><div class="row">'+invBtns()+'<span style="flex:1"></span><span><b>'+S.items.length+'</b> items · <b class="in">'+(S.items.length-out-miss.length)+'</b> in stock · <b class="out">'+out+'</b> out on site'+(miss.length?' · <b class="miss">'+miss.length+' missing</b>':'')+'</span><span style="flex:1"></span>';
+ h+='<select id="f"><option value="all">All types</option>';
+ S.types.forEach(function(t){h+='<option value="'+esc(t.code)+'"'+(filt===t.code?' selected':'')+'>'+esc(t.name)+'</option>'});
+ h+='</select><select id="sf"><option value="all">Any status</option>';
+ [['in','In stock'],['out','Out on site'],['missing','Missing']].forEach(function(o){h+='<option value="'+o[0]+'"'+(sfilt===o[0]?' selected':'')+'>'+o[1]+'</option>'});
+ h+='</select></div>';
+ h+='<div class="row" style="margin-top:10px"><input id="isr" type="search" placeholder="Search items by ID, type, location, status or RFID" value="'+esc(isearch)+'" style="flex:1;min-width:220px"></div>';
+ if(miss.length)h+='<div class="sub miss" style="margin:8px 0 0">Missing: '+miss.map(function(i){return esc(i.id)+' (last at '+esc(i.site)+')'}).join(', ')+'</div>';
+ h+='</div>';
+ h+='<div class="card bar"><div class="row"><b>'+(nsel?nsel+' selected':'Tick items to act on several at once')+'</b><span style="flex:1"></span>'
+  +siteInput('msite',msite)
+  +'<button class="b p" id="mco"'+dis+'>Check out to site</button><button class="b" id="mci"'+dis+'>Check in</button><button class="b" id="mbk"'+dis+'>Book…</button><button class="b d" id="mret"'+dis+'>'+(retireArmed?'Tap again to confirm':'Remove selected')+'</button><button class="b" id="mcl"'+dis+'>Clear</button></div></div>';
+ var allOn=shown.length&&shown.every(function(i){return sel[i.id]});
+ h+='<div class="card sc"><table><thead><tr><th class="ck"><input type="checkbox" id="sall"'+(allOn?' checked':'')+' title="Select all shown"></th><th>ID</th><th>Type</th><th>Status</th><th>Location</th><th>RFID tag</th><th>Next booking</th></tr></thead><tbody>';
+ shown.forEach(function(i){
+  var b=nb[i.id];
+  h+='<tr class="r" data-id="'+esc(i.id)+'"><td class="ck"><input type="checkbox" data-sel="'+esc(i.id)+'"'+(sel[i.id]?' checked':'')+'></td><td><b>'+esc(i.id)+'</b></td><td>'+esc(tname(i.type))+'</td><td><span class="tag '+stClass(i.status)+'">'+stText(i.status)+'</span></td><td>'+esc(i.site)+(i.status==='missing'?' <span class="sub" style="margin:0">(last known)</span>':'')+'</td><td>'+(i.rfid?esc(i.rfid):'<span class="sub">–</span>')+'</td><td>'+(b?esc(fs(b.s))+(b.s===b.e?'':' to '+esc(fs(b.e)))+' · '+esc(b.site):'<span class="sub">–</span>')+'</td></tr>'});
+ $('v-inv').innerHTML=h+'</tbody></table></div>';
+ $('f').onchange=function(){filt=this.value;inv()};
+ $('isr').oninput=function(){isearch=this.value;inv()};
+ if(kf>-1){var ie=$('isr');ie.focus();try{ie.setSelectionRange(kf,kf)}catch(x){}}
+ $('sf').onchange=function(){sfilt=this.value;inv()};
+ $('sall').onchange=function(){var on=this.checked;shown.forEach(function(i){if(on)sel[i.id]=1;else delete sel[i.id]});inv()};
+ Array.prototype.forEach.call(document.querySelectorAll('[data-sel]'),function(c){c.onchange=function(){if(c.checked)sel[c.dataset.sel]=1;else delete sel[c.dataset.sel];inv()}});
+ Array.prototype.forEach.call(document.querySelectorAll('tr.r'),function(r){r.onclick=function(e){
+  if(e.target.tagName==='INPUT'||e.target.className==='ck')return;
+  go('scan',r.dataset.id)}});
+ $('msite').oninput=function(){msite=this.value};
+ $('mco').onclick=function(){
+  var ids=Object.keys(sel),s=pickSite('msite');if(!s)return;
+  var by=who();if(!by)return;
+  save('api_actMany',[ids,'out',s,by],plural(ids.length,'item')+' checked out to '+s+'.',function(){sel={};msite=s;draw()})};
+ $('mci').onclick=function(){
+  var ids=Object.keys(sel),by=who();if(!by)return;
+  save('api_actMany',[ids,'in','',by],plural(ids.length,'item')+' checked in to '+HOME+'.',function(){sel={};draw()})};
+ $('mbk').onclick=function(){go('book')};
+ $('mcl').onclick=function(){sel={};retireArmed=false;inv()};
+ bindInvBtns();
+ $('mret').onclick=function(){
+  var ids=Object.keys(sel);if(!ids.length)return;
+  if(!retireArmed){retireArmed=true;note('Tap Remove selected again to retire '+ids.length+' item(s). This can be undone for 14 days.',false,'warning');inv();return}
+  retireArmed=false;var by=who();if(!by)return;
+  save('api_retireMany',[ids,by],plural(ids.length,'item')+' retired. You can restore them for 14 days.',function(){invMode='current';});
+ };
+}
+
+function retiredView(){
+ var h='<div class="card"><div class="row">'+invBtns()+'</div><p class="sub">Retired items are kept in a temporary 14-day restore list. After that, the undo option expires; original item, maintenance and activity records remain in the connected workbook.</p></div>';
+ if(!S.retired.length) h+='<div class="card">No items are currently within the 14-day restore window.</div>';
+ else {
+  var selectedCount=Object.keys(restoreSel).filter(function(id){return S.retired.some(function(i){return i.id===id})}).length;
+  h+='<div class="card bar"><div class="row"><b>'+selectedCount+' selected</b><span style="flex:1"></span><button class="b p" id="restoreSelected"'+(selectedCount?'':' disabled')+'>'+(restoreArmed?'Tap again to confirm restore':'Restore selected')+'</button><button class="b d" id="deleteRetiredSelected"'+(selectedCount?'':' disabled')+'>'+(deleteRetiredArmed?'Tap again to permanently delete':'Permanently delete selected')+'</button><button class="b" id="clearRestore">Clear selection</button></div></div>';
+  var allOn=S.retired.length&&S.retired.every(function(i){return !!restoreSel[i.id]});
+  h+='<div class="card sc"><table><thead><tr><th class="ck"><input type="checkbox" id="restoreAll"'+(allOn?' checked':'')+' title="Select all retired items"></th><th>ID</th><th>Type</th><th>Previous status</th><th>Previous site</th><th>Retired</th><th>Restore window</th><th></th></tr></thead><tbody>';
+  S.retired.forEach(function(i){h+='<tr><td class="ck"><input type="checkbox" data-restore-sel="'+esc(i.id)+'"'+(restoreSel[i.id]?' checked':'')+'></td><td><b>'+esc(i.id)+'</b></td><td>'+esc(tname(i.type))+'</td><td>'+esc(stText(i.status))+'</td><td>'+esc(i.site)+'</td><td>'+esc(i.retiredAt)+'</td><td>'+i.daysLeft+' day(s) left</td><td><button class="b p" data-restore="'+esc(i.id)+'">Restore</button></td></tr>'});
+  h+='</tbody></table></div>';
+ }
+ $('v-inv').innerHTML=h;
+ bindInvBtns();
+ var all=$('restoreAll');if(all)all.onchange=function(){var on=this.checked;S.retired.forEach(function(i){if(on)restoreSel[i.id]=1;else delete restoreSel[i.id]});restoreArmed=false;retiredView()};
+ Array.prototype.forEach.call($('v-inv').querySelectorAll('[data-restore-sel]'),function(c){c.onchange=function(){if(c.checked)restoreSel[c.dataset.restoreSel]=1;else delete restoreSel[c.dataset.restoreSel];restoreArmed=false;deleteRetiredArmed=false;retiredView()}});
+ var clear=$('clearRestore');if(clear)clear.onclick=function(){restoreSel={};restoreArmed=false;retiredView()};
+ var del=$('deleteRetiredSelected');if(del)del.onclick=function(){var ids=Object.keys(restoreSel).filter(function(id){return S.retired.some(function(i){return i.id===id})});if(!ids.length)return;if(!deleteRetiredArmed){deleteRetiredArmed=true;note('Tap again to permanently delete '+ids.length+' item(s). This cannot be undone. Maintenance and activity history will be retained.',false,'warning');retiredView();return}deleteRetiredArmed=false;var by=who();if(!by)return;save('api_deleteRetiredMany',[ids,by],plural(ids.length,'retired item')+' permanently deleted. History retained.',function(){restoreSel={};invMode='retired'});};
+ var bulk=$('restoreSelected');if(bulk)bulk.onclick=function(){
+  var ids=Object.keys(restoreSel).filter(function(id){return S.retired.some(function(i){return i.id===id})});if(!ids.length)return;
+  if(!restoreArmed){restoreArmed=true;note('Tap Restore selected again to restore '+ids.length+' item(s).',false,'warning');retiredView();return}
+  restoreArmed=false;var by=who();if(!by)return;
+  save('api_restoreMany',[ids,by],plural(ids.length,'item')+' restored to current inventory.',function(){restoreSel={};restoreArmed=false;invMode='retired'});
+ };
+ Array.prototype.forEach.call($('v-inv').querySelectorAll('[data-restore]'),function(btn){btn.onclick=function(){var by=who();if(!by)return;save('api_restoreRetired',[btn.dataset.restore,by],'Item restored to current inventory.')}});
+}
+
+/* ---- Sites: expandable grouped rows ---- */
+var armed='',armT=0,siteExpanded={};
+function sitesView(){
+ var out={},gone={},future={},order=S.sites.slice(),todayDate=today();
+ S.items.forEach(function(it){
+  if(it.status==='out'||it.status==='missing'){
+   var m=it.status==='out'?out:gone;
+   (m[it.site]=m[it.site]||[]).push(it);
+   if(order.indexOf(it.site)<0)order.push(it.site);
+  }
+ });
+ S.bookings.forEach(function(b){
+  if(b.e>=todayDate){
+   (future[b.site]=future[b.site]||[]).push(b);
+   if(order.indexOf(b.site)<0)order.push(b.site);
+  }
+ });
+ var sections=[{name:'Active sites',sites:[]},{name:'Inactive sites with upcoming bookings',sites:[]},{name:'Inactive sites',sites:[]}];
+ order.forEach(function(s){
+  if((out[s]||[]).length)sections[0].sites.push(s);
+  else if((future[s]||[]).length)sections[1].sites.push(s);
+  else sections[2].sites.push(s);
+ });
+ var total=S.items.filter(function(it){return it.status==='out'}).length;
+ var h='<div class="card"><b>'+total+'</b> items currently checked out. Expand a site to view its equipment and bookings.</div>';
+ sections.forEach(function(section){
+  h+='<h2 class="site-group">'+section.name+' ('+section.sites.length+')</h2>';
+  if(!section.sites.length){h+='<p class="sub">No sites in this category.</p>';return}
+  section.sites.forEach(function(s){
+   var o=out[s]||[],g=gone[s]||[],bk=(future[s]||[]).slice().sort(function(a,b){return a.s.localeCompare(b.s)}),isArmed=armed===s;
+   h+='<details class="site-entry" data-site-name="'+esc(s)+'"'+(siteExpanded[s]?' open':'')+'><summary><b>'+esc(s)+'</b><span class="site-count">'+o.length+' out · '+bk.length+' booking'+(bk.length===1?'':'s')+(g.length?' · '+g.length+' missing':'')+'</span></summary><div class="site-body">';
+   if(o.length){
+    h+='<div class="row" style="justify-content:space-between;margin:7px 0"><b>Checked-out equipment</b><button class="b '+(isArmed?'d':'p')+'" data-ci="'+esc(s)+'">'+(isArmed?'Confirm check-in of '+o.length:'Check in all ('+o.length+')')+'</button></div>';
+    h+='<div class="sc"><table><thead><tr><th>ID</th><th>Type</th><th>Status</th></tr></thead><tbody>';
+    o.forEach(function(it){h+='<tr><td><button class="b" data-open="'+esc(it.id)+'">'+esc(it.id)+'</button></td><td>'+esc(tname(it.type))+'</td><td>Checked out</td></tr>'});
+    h+='</tbody></table></div>';
+   }
+   if(g.length){
+    h+='<b class="miss">Missing (last known at site)</b><div class="sc"><table><tbody>';
+    g.forEach(function(it){h+='<tr><td><button class="b" data-open="'+esc(it.id)+'">'+esc(it.id)+'</button></td><td>'+esc(tname(it.type))+'</td></tr>'});
+    h+='</tbody></table></div>';
+   }
+   if(bk.length){
+    h+='<b>Current and upcoming bookings</b>';
+    var bookingGroups=groups().filter(function(gr){return gr.site===s;});
+    bookingGroups.forEach(function(gr){
+     h+='<details class="booking-entry" style="margin:7px 0;padding:8px;border:1px solid var(--bd);border-radius:8px"><summary><b>'+esc(gr.t||gr.n||'Booking')+'</b> · '+esc(range(gr.s,gr.e))+' · '+gr.items.length+' item(s)</summary><div class="sc"><table><thead><tr><th>Equipment</th><th>Type</th></tr></thead><tbody>';
+     gr.items.forEach(function(id){var it=S.items.filter(function(x){return x.id===id})[0];h+='<tr><td><button class="b" data-open="'+esc(id)+'">'+esc(id)+'</button></td><td>'+esc(it?tname(it.type):'')+'</td></tr>'});
+     h+='</tbody></table></div>'+(gr.by?'<span class="sub">Booked by '+esc(gr.by)+'</span>':'')+'</details>';
+    });
+   }
+   if(!o.length&&!bk.length&&!g.length)h+='<p class="sub" style="margin:7px 0">No equipment or upcoming bookings.</p>';
+   h+='</div></details>';
+  });
+ });
+ $('v-sites').innerHTML=h;
+ Array.prototype.forEach.call($('v-sites').querySelectorAll('details[data-site-name]'),function(el){
+  el.addEventListener('toggle',function(){siteExpanded[el.dataset.siteName]=el.open});
+ });
+}
+$('v-sites').onclick=function(e){
+ var t=up(e.target,this,function(x){return x.dataset&&(x.dataset.ci||x.dataset.open)});
+ if(!t)return;
+ if(t.dataset.open){go('scan',t.dataset.open);return}
+ var s=t.dataset.ci;
+ if(armed!==s){armed=s;clearTimeout(armT);armT=setTimeout(function(){armed='';if(cur==='sites')sitesView()},8000);sitesView();return}
+ clearTimeout(armT);armed='';
+ var by=who();
+ if(!by){sitesView();return}
+ var n=S.items.filter(function(i){return i.status==='out'&&i.site===s}).length;
+ save('api_checkinSite',[s,by],plural(n,'item')+' checked in from '+s+'.');
+};
+
+/* ---- Bookings tab ---- */
+function groups(){
+ var m={},order=[];
+ S.bookings.forEach(function(b){
+  if(!m[b.g]){m[b.g]={g:b.g,site:b.site,s:b.s,e:b.e,by:b.by,n:b.n,t:b.t||'',items:[]};order.push(b.g)}
+  m[b.g].items.push(b.id)});
+ return order.map(function(g){return m[g]}).sort(function(a,b){return a.s<b.s?-1:(a.s>b.s?1:(a.e<b.e?-1:(a.e>b.e?1:0)))});
+}
+function chipId(id){
+ var it=S.items.filter(function(x){return x.id===id})[0];
+ return '<button class="b" data-open="'+esc(id)+'">'+esc(id)+(it?' <span class="sub" style="margin:0">'+esc(tname(it.type))+'</span>':'')+'</button>'}
+function chipRm(g,id){
+ var arm=armedR===g.g+'|'+id,last=g.items.length===1;
+ return '<button class="b'+(arm?' d':'')+'" data-rmg="'+esc(g.g)+'" data-rid="'+esc(id)+'">'+esc(id)+' '+(arm?(last?'· tap again, this cancels the booking':'· tap again to take out'):'×')+'</button>'}
+function bookConflict(id,s,e){
+ if(!s||!e||e<s)return null;
+ return S.bookings.filter(function(b){return b.id===id&&s<=b.e&&e>=b.s})[0]||null}
+function editHtml(g){
+ var inG={};g.items.forEach(function(x){inG[x]=1});
+ var list=S.items.filter(function(i){return !inG[i.id]&&(etf==='all'||i.type===etf)});
+ var n=Object.keys(esel).length;
+ var h='<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0"><div class="sub" style="margin:0 0 8px">Booking name and dates</div>'
+  +'<div class="row"><input id="ebt" placeholder="Booking name" maxlength="80" value="'+esc(ed.t)+'" style="flex:1;min-width:180px"><label class="sub" style="margin:0">From <input id="ebs" type="date" value="'+esc(ed.s)+'"></label><label class="sub" style="margin:0">To <input id="ebe" type="date" value="'+esc(ed.e)+'"></label><button class="b p" data-esave="'+esc(g.g)+'">Save name and dates</button></div>'
+  +'<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0"><div class="sub" style="margin:0 0 8px">Tap an item above to take it out of this booking. Tick items below to add them.</div>'
+  +'<div class="row" style="margin-bottom:6px"><b>Add items to this booking</b><span style="flex:1"></span><select id="etf"><option value="all">All types</option>';
+ S.types.forEach(function(t){h+='<option value="'+esc(t.code)+'"'+(etf===t.code?' selected':'')+'>'+esc(t.name)+'</option>'});
+ h+='</select></div><div class="pick">';
+ list.forEach(function(i){
+  var c=bookConflict(i.id,g.s,g.e);
+  h+='<label><input type="checkbox" data-esel="'+esc(i.id)+'"'+(esel[i.id]?' checked':'')+(c?' disabled':'')+'> <b>'+esc(i.id)+'</b> <span class="sub" style="margin:0">'+esc(tname(i.type))+'</span>'
+   +(c?' <span class="tag miss">Booked '+esc(fs(c.s))+(c.s===c.e?'':' to '+esc(fs(c.e)))+' · '+esc(c.site)+'</span>':'')
+   +(i.status==='missing'?' <span class="tag miss">Missing</span>':'')+'</label>'});
+ if(!list.length)h+='<span class="sub">No other items to add.</span>';
+ h+='</div><div class="row" style="margin-top:10px"><button class="b p" id="eadd" data-eadd="'+esc(g.g)+'">Add selected ('+n+')</button></div>';
+ return h}
+function groupCard(g){
+ var t=today(),now=g.s<=t&&t<=g.e,n=daysTo(g.s),arm=armedC===g.g,editing=editG===g.g;
+ var badge=now?'<span class="tag out">Now</span>':'<span class="tag in">In '+plural(n,'day')+'</span>';
+ var h='<div class="card"><div class="row"><b style="font-size:16px">'+esc(g.t||g.site)+'</b>'+(g.t?'<span class="sub" style="margin:0">'+esc(g.site)+'</span>':'')+'<span>'+esc(range(g.s,g.e))+'</span>'+badge+'<span style="flex:1"></span>'
+  +'<button class="b'+(editing?' p':'')+'" data-edit="'+esc(g.g)+'">'+(editing?'Done':'Edit Booking')+'</button>'
+  +'<button class="b'+(arm?' d':'')+'" data-cancel="'+esc(g.g)+'">'+(arm?'Tap again to cancel':'Cancel booking')+'</button></div>'
+  +'<div class="row" style="margin-top:10px">'+g.items.map(function(id){return editing?chipRm(g,id):chipId(id)}).join('')+'</div>'
+  +'<div class="sub" style="margin:8px 0 0">'+plural(g.items.length,'item')+(g.by?' · booked by '+esc(g.by):'')+(g.n?' · '+esc(g.n):'')+'</div>';
+ if(editing)h+=editHtml(g);
+ return h+'</div>';
+}
+function listHtml(){
+ var gs=groups();
+ if(!gs.length)return '<div class="card">No upcoming bookings.</div>';
+ return gs.map(groupCard).join('');
+}
+function calHtml(){
+ var y=cal.y,m=cal.m,gs=groups(),first=new Date(y,m,1),off=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),t=today(),i;
+ var h='<div class="card"><div class="row" style="margin-bottom:10px"><button class="b" data-cal="-1">&lsaquo;</button><b style="flex:1;text-align:center">'+MF[m]+' '+y+'</b><button class="b" data-cal="1">&rsaquo;</button><button class="b" data-cal="0">Today</button></div><div class="cal">';
+ ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].forEach(function(d){h+='<div class="sub dow">'+d+'</div>'});
+ for(i=0;i<off;i++)h+='<div></div>';
+ for(i=1;i<=dim;i++){
+  var ds=ymd(y,m,i),act=gs.filter(function(g){return g.s<=ds&&ds<=g.e});
+  h+='<div class="cell'+(ds===t?' today':'')+(ds===calDay?' on':'')+'" data-day="'+ds+'"><div class="sub" style="margin:0">'+i+'</div>';
+  act.slice(0,2).forEach(function(g){h+='<span class="ev" style="'+evStyle(g.site)+'">'+esc(g.t||g.site)+' · '+g.items.length+'</span>'});
+  if(act.length>2)h+='<span class="sub" style="margin:2px 0 0;font-size:11px">+'+(act.length-2)+' more</span>';
+  h+='</div>'}
+ h+='</div><p class="sub" style="margin:10px 0 0">Tap a day to see what is booked. Finished bookings are not shown.</p></div>';
+ if(calDay){
+  var dg=gs.filter(function(g){return g.s<=calDay&&calDay<=g.e});
+  h+='<div class="sub" style="margin:0 0 8px"><b>'+esc(fd(calDay))+'</b>: '+(dg.length?plural(dg.length,'booking'):'nothing booked')+'</div>'+dg.map(groupCard).join('');
+ }
+ return h;
+}
+function bookView(){
+ var pk=$('v-book').querySelector('.pick'),st=pk?pk.scrollTop:0;
+ var s=bk.start,e=bk.end,nsel=Object.keys(sel).length;
+ var shown=S.items.filter(function(i){return bk.tf==='all'||i.type===bk.tf});
+ var h='<div class="card"><b>New booking</b><p class="sub">Reserve gear for a site on future dates. Tick items below, or tick them in the Inventory tab first and press Book. To change an existing booking, press Edit Booking on it further down.</p>';
+ h+='<div class="row"><label class="sub" style="margin:0">From <input id="bs" type="date" min="'+today()+'" value="'+esc(s)+'"></label><label class="sub" style="margin:0">To <input id="be" type="date" min="'+esc(s||today())+'" value="'+esc(e)+'"></label>'+siteInput('bsite',bk.site)+'</div>';
+ h+='<div class="row" style="margin-top:8px"><input id="btitle" placeholder="Booking name (optional), e.g. Pump test" maxlength="80" value="'+esc(bk.title)+'" style="flex:1;min-width:200px"></div>';
+ h+='<div class="row" style="margin-top:8px"><input id="bnote" placeholder="Notes (optional)" maxlength="200" value="'+esc(bk.note)+'" style="flex:1;min-width:200px"></div>';
+ h+='<div class="row" style="margin:12px 0 6px"><select id="btf"><option value="all">All types</option>';
+ S.types.forEach(function(t){h+='<option value="'+esc(t.code)+'"'+(bk.tf===t.code?' selected':'')+'>'+esc(t.name)+'</option>'});
+ h+='</select><button class="b" id="bsa">Select all shown</button><button class="b" id="bcl">Clear</button><span class="sub" style="margin:0" id="bcount">'+nsel+' selected</span></div><div class="pick" id="bpick">';
+ shown.forEach(function(i){
+  var c=bookConflict(i.id,s,e);
+  h+='<label><input type="checkbox" data-bsel="'+esc(i.id)+'"'+(sel[i.id]?' checked':'')+(c?' disabled':'')+'> <b>'+esc(i.id)+'</b> <span class="sub" style="margin:0">'+esc(tname(i.type))+'</span>'
+   +(c?' <span class="tag miss">Booked '+esc(fs(c.s))+(c.s===c.e?'':' to '+esc(fs(c.e)))+' · '+esc(c.site)+'</span>':'')
+   +(i.status==='missing'?' <span class="tag miss">Missing</span>':'')+'</label>'});
+ h+='</div><div class="row" style="margin-top:12px"><button class="b p" id="bgo">Book selected ('+nsel+')</button></div></div>';
+ h+='<div class="row" style="margin-bottom:10px"><button class="b'+(bview==='list'?' p':'')+'" data-view="list">List</button><button class="b'+(bview==='cal'?' p':'')+'" data-view="cal">Calendar</button></div>';
+ h+=bview==='list'?listHtml():calHtml();
+ $('v-book').innerHTML=h;
+ pk=$('bpick');if(pk)pk.scrollTop=st;
+}
+function bcount(){var n=Object.keys(sel).length;if($('bcount'))$('bcount').textContent=n+' selected';if($('bgo'))$('bgo').textContent='Book selected ('+n+')'}
+function dropConflicts(){
+ var n=0;Object.keys(sel).forEach(function(id){if(bookConflict(id,bk.start,bk.end)){delete sel[id];n++}});
+ if(n)note(plural(n,'item')+(n===1?' was':' were')+' unticked because '+(n===1?'it is':'they are')+' already booked for those dates.')}
+$('v-book').onclick=function(e){
+ var t=up(e.target,this,function(x){var d=x.dataset||{};return d.view||d.cal!==undefined||d.day||d.open||d.cancel||d.edit||d.esave||d.rmg||d.eadd||x.id==='bsa'||x.id==='bcl'||x.id==='bgo'});
+ if(!t)return;
+ var d=t.dataset||{};
+ if(d.view){bview=d.view;bookView();return}
+ if(d.cal!==undefined){
+  var v=+d.cal;
+  if(v===0){var n=new Date();cal.y=n.getFullYear();cal.m=n.getMonth()}
+  else{cal.m+=v;if(cal.m<0){cal.m=11;cal.y--}if(cal.m>11){cal.m=0;cal.y++}}
+  bookView();return}
+ if(d.day){calDay=calDay===d.day?'':d.day;bookView();return}
+ if(d.open){go('scan',d.open);return}
+ if(d.edit){editG=editG===d.edit?'':d.edit;esel={};etf='all';armedR='';
+  var eg=groups().filter(function(x){return x.g===editG})[0];
+  ed=eg?{s:eg.s,e:eg.e,t:eg.t||''}:{s:'',e:'',t:''};
+  bookView();return}
+ if(d.esave){
+  if(!ed.s||!ed.e){note('Choose both dates.');return}
+  var by4=who();if(!by4)return;
+  save('api_updateBooking',[d.esave,ed.s,ed.e,ed.t.trim(),by4],'Booking updated.');return}
+ if(d.rmg){
+  var key=d.rmg+'|'+d.rid;
+  if(armedR!==key){armedR=key;clearTimeout(armRT);armRT=setTimeout(function(){armedR='';if(cur==='book')bookView()},8000);bookView();return}
+  clearTimeout(armRT);armedR='';
+  var by2=who();if(!by2){bookView();return}
+  save('api_editBooking',[d.rmg,[],[d.rid],by2],'Took '+d.rid+' out of the booking.');return}
+ if(d.eadd){
+  var ids2=Object.keys(esel);
+  if(!ids2.length){note('Tick at least one item to add.');return}
+  var by3=who();if(!by3)return;
+  save('api_editBooking',[d.eadd,ids2,[],by3],'Added '+plural(ids2.length,'item')+' to the booking.',function(){esel={};draw()});return}
+ if(d.cancel){
+  var g=d.cancel;
+  if(armedC!==g){armedC=g;clearTimeout(armCT);armCT=setTimeout(function(){armedC='';if(cur==='book')bookView()},8000);bookView();return}
+  clearTimeout(armCT);armedC='';
+  var by=who();if(!by){bookView();return}
+  save('api_cancelBooking',[g,by],'Booking cancelled.');return}
+ if(t.id==='bsa'){
+  S.items.filter(function(i){return bk.tf==='all'||i.type===bk.tf}).forEach(function(i){if(!bookConflict(i.id,bk.start,bk.end))sel[i.id]=1});
+  bookView();return}
+ if(t.id==='bcl'){sel={};bookView();return}
+ if(t.id==='bgo'){
+  var ids=Object.keys(sel),s=$('bs').value,en=$('be').value;
+  if(!ids.length){note('Tick at least one item.');return}
+  if(!s||!en){note('Choose the dates.');return}
+  var site=pickSite('bsite');if(!site)return;
+  var who_=who();if(!who_)return;
+  save('api_book',[ids,site,s,en,bk.note.trim(),who_,bk.title.trim()],'Booked '+plural(ids.length,'item')+' for '+site+'.',function(){sel={};bk.note='';bk.title='';bk.site=site;draw()});
+ }
+};
+$('v-book').addEventListener('change',function(e){
+ var t=e.target,id=t.id;
+ if(t.dataset&&t.dataset.bsel){if(t.checked)sel[t.dataset.bsel]=1;else delete sel[t.dataset.bsel];bcount();return}
+ if(t.dataset&&t.dataset.esel){
+  if(t.checked)esel[t.dataset.esel]=1;else delete esel[t.dataset.esel];
+  if($('eadd'))$('eadd').textContent='Add selected ('+Object.keys(esel).length+')';return}
+ if(id==='bs'){bk.start=t.value;if(bk.end&&bk.end<bk.start)bk.end=bk.start;dropConflicts();bookView()}
+ else if(id==='be'){bk.end=t.value;dropConflicts();bookView()}
+ else if(id==='btf'){bk.tf=t.value;bookView()}
+ else if(id==='etf'){etf=t.value;bookView()}
+ else if(id==='ebs')ed.s=t.value;
+ else if(id==='ebe')ed.e=t.value;
+});
+$('v-book').addEventListener('input',function(e){
+ var id=e.target.id;
+ if(id==='bnote')bk.note=e.target.value;else if(id==='bsite')bk.site=e.target.value;else if(id==='btitle')bk.title=e.target.value;else if(id==='ebt')ed.t=e.target.value});
+
+/* ---- Item page ---- */
+function act(it,action,value){
+ var by=who();if(!by)return;
+ save('api_act',[it.id,action,value||'',by],'Saved.');
+}
+
+function drawHist(rows){
+ var el=$('histb');if(!el)return;
+ if(!rows.length){el.innerHTML='<span class="sub">No history yet.</span>';return}
+ var h='<div class="sc"><table style="min-width:420px"><thead><tr><th>Time</th><th>Action</th><th>Site</th><th>By</th></tr></thead><tbody>';
+ rows.forEach(function(l){h+='<tr><td>'+esc(l.t)+'</td><td>'+esc(l.a)+'</td><td>'+esc(l.s)+'</td><td>'+esc(l.by)+'</td></tr>'});
+ el.innerHTML=h+'</tbody></table></div>';
+}
+function hist(id){
+ if(!$('histb'))return;
+ var c=H[id];
+ if(c){drawHist(c.rows);if(Date.now()-c.at<15000)return}
+ call('api_history',[id],function(rows){
+  H[id]={rows:rows,at:Date.now()};
+  if(curId===id)drawHist(rows)});
+}
+
+function drawMaint(rows){
+ var el=$('mntb');if(!el)return;
+ if(!rows.length){el.innerHTML='<span class="sub">No maintenance recorded yet.</span>';return}
+ var h='<div class="sc"><table style="min-width:520px"><thead><tr><th>Done</th><th>Notes</th><th>PDF</th><th>By</th></tr></thead><tbody>';
+ rows.forEach(function(x){h+='<tr><td>'+esc(x.d)+'</td><td>'+esc(x.n)+'</td><td>'+(x.pdf?(/^pdf:/.test(x.pdf)?'<a href="#" data-pdf="'+esc(x.pdf.slice(4))+'">View PDF</a>':'<a href="'+esc(x.pdf)+'" target="_blank" rel="noopener noreferrer">View PDF</a>'):'<span class="sub">–</span>')+'</td><td>'+esc(x.by)+'</td></tr>'});
+ el.innerHTML=h+'</tbody></table></div>';
+}
+function maint(id){
+ if(!$('mntb'))return;
+ var c=M[id];
+ if(c){drawMaint(c.rows);if(Date.now()-c.at<15000)return}
+ call('api_maint',[id],function(rows){
+  M[id]={rows:rows,at:Date.now()};
+  if(curId===id)drawMaint(rows)});
+}
+
+function lookup(){
+ var hits=search($('code').value),r=$('res');
+ if(!hits.length){curId='';r.innerHTML='<div class="card">No item matches that.</div>';return}
+ if(hits.length>1){
+  curId='';
+  var l='<div class="card"><div class="sub" style="margin:0 0 8px">'+hits.length+' items match. Tap one to open it.</div><div class="row">';
+  hits.slice(0,60).forEach(function(i){l+='<button class="b" data-pick="'+esc(i.id)+'">'+esc(i.id)+' <span class="tag '+stClass(i.status)+'">'+stText(i.status)+'</span></button>'});
+  r.innerHTML=l+'</div></div>';
+  Array.prototype.forEach.call(r.querySelectorAll('[data-pick]'),function(b){b.onclick=function(){go('scan',b.dataset.pick)}});
+  return}
+ var it=hits[0];
+ var keep=(curId===it.id&&$('md'))?{d:$('md').value,t:$('mt').value,s:$('site').value,rf:$('rf').value,nid:$('nid').value,mn:$('mn')?$('mn').value:'',sv:($('mvn')&&($('mvn').value!==$('mvn').dataset.o||$('mvu').value!==$('mvu').dataset.o))?{n:$('mvn').value,u:$('mvu').value}:null}:null;
+ curId=it.id;
+ var miss=it.status==='missing';
+ var h='<div class="card"><div class="row" style="align-items:flex-start"><div style="width:130px">'+qr(it.id)+'</div><div style="flex:1;min-width:200px"><div style="font-size:18px"><b>'+esc(it.id)+'</b> · '+esc(tname(it.type))+'</div><div><span class="tag '+stClass(it.status)+'">'+(it.status==='out'?'Checked out':stText(it.status))+'</span> '+(miss?'last known at ':'at ')+esc(it.site)+'</div></div></div><hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">';
+ var siteBox=siteInput('site','');
+ if(miss){
+  h+='<div class="sub miss" style="margin:0 0 8px">This item is reported missing. If it has turned up, record where.</div>';
+  h+='<div class="row"><button class="b p" id="ci">Found, back in '+HOME+'</button>'+siteBox+'<button class="b" id="co">Found at this site</button></div>';
+ }else{
+  h+='<div class="row">'+siteBox+'<button class="b p" id="co">Check out to site</button><button class="b" id="ci">Check in to '+HOME+'</button></div>';
+ }
+ h+='<div class="row" style="margin-top:10px"><input id="rf" placeholder="Link RFID tag ID" value="'+esc(it.rfid)+'" style="flex:1;min-width:200px"><button class="b" id="lr">Save tag</button></div>';
+ if(!miss)h+='<div class="row" style="margin-top:10px"><input id="mn" placeholder="Note, e.g. last seen at the north gate (optional)" style="flex:1;min-width:200px"><button class="b d" id="ms">Report missing</button></div>';
+ h+='<div class="row" style="margin-top:10px"><input id="nid" value="'+esc(it.id)+'" maxlength="20" style="width:170px" title="New ID"><button class="b" id="rn">Change ID</button><span class="sub" style="margin:0">Its printed QR label will need reprinting.</span></div>';
+ h+='<div class="row" style="margin-top:10px"><button class="b d" id="rt">Remove item from inventory</button></div>';
+ h+='</div>';
+ var bks=S.bookings.filter(function(b){return b.id===it.id}).sort(function(a,b){return a.s<b.s?-1:(a.s>b.s?1:0)});
+ h+='<div class="card"><div class="row"><b>Upcoming bookings</b><span style="flex:1"></span><button class="b" id="bkone">Book this item</button></div><div style="margin-top:8px">';
+ if(bks.length)bks.forEach(function(b){h+='<div style="margin-bottom:4px">'+esc(range(b.s,b.e))+' · '+(b.t?'<b>'+esc(b.t)+'</b> · '+esc(b.site):'<b>'+esc(b.site)+'</b>')+(b.by?' <span class="sub" style="margin:0">booked by '+esc(b.by)+'</span>':'')+'</div>'});
+ else h+='<span class="sub">None.</span>';
+ h+='</div></div>';
+ h+='<div class="card"><b>Maintenance</b>'+schedHtml(it)+'<div id="mntb" style="margin-top:8px"><span class="sub">Loading…</span></div>'
+  +'<hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">'
+  +'<div class="sub" style="margin:0 0 8px">Add a record</div>'
+  +'<div class="row"><label class="sub" style="margin:0">Done <input id="md" type="date"></label></div>'
+  +'<div class="row" style="margin-top:8px"><input id="mt" placeholder="Notes (optional)" style="flex:1;min-width:200px"></div>'
+  +'<div class="row" style="margin-top:8px"><label>Attach PDF (optional) <input id="mpdf" type="file" accept="application/pdf,.pdf"></label><button class="b p" id="ma">Add record</button></div><p class="sub" style="margin:6px 0 0">PDFs (up to 4 MB) are saved in the “Maintenance PDFs” folder next to the workbook.</p></div>';
+ h+='<div class="card"><b>History</b><div id="histb" style="margin-top:8px"><span class="sub">Loading…</span></div></div>';
+ r.innerHTML=h;
+ $('md').value=keep?keep.d:today();
+ if(keep){$('mt').value=keep.t;$('site').value=keep.s;$('siteh').textContent=hintTxt(keep.s);$('rf').value=keep.rf;$('nid').value=keep.nid;if($('mn'))$('mn').value=keep.mn;if(keep.sv){$('mvn').value=keep.sv.n;$('mvu').value=keep.sv.u}}
+ $('co').onclick=function(){var s=pickSite('site');if(s)act(it,'out',s)};
+ $('ci').onclick=function(){act(it,'in','')};
+ $('lr').onclick=function(){act(it,'rfid',$('rf').value.trim())};
+ $('rn').onclick=function(){
+  var b=this,v=$('nid').value.trim().toUpperCase();
+  if(!v||v===it.id){note('Type a new ID first.');$('nid').focus();return}
+  if(b.dataset.s!=='1'){b.dataset.s='1';b.textContent='Tap again to confirm';return}
+  var by=who();if(!by)return;
+  save('api_renameItem',[it.id,v,by],'ID changed to '+v+'. Reprint its QR label from the Labels tab.',function(){$('code').value=v;lookup()});
+ };
+ $('mvs').onclick=function(){
+  var n=parseInt($('mvn').value,10);
+  if(!n||n<1){note('Enter how often it should be maintained (a number).');$('mvn').focus();return}
+  var days=n*mult($('mvu').value);
+  if(days>3650){note('The longest interval is 10 years.');return}
+  var by=who();if(!by)return;
+  save('api_setItemInterval',[it.id,days,by],'Maintenance interval saved for '+it.id+'.');
+ };
+ $('mvc').onclick=function(){
+  var by=who();if(!by)return;
+  $('mvn').value='';$('mvn').dataset.o='';
+  save('api_setItemInterval',[it.id,0,by],it.id+' now follows its type setting.');
+ };
+ $('bkone').onclick=function(){sel={};sel[it.id]=1;go('book')};
+ $('rt').onclick=function(){
+  var b=this;
+  if(b.dataset.s!=='1'){b.dataset.s='1';b.textContent='Tap again to confirm removal';return}
+  act(it,'retire','');
+ };
+ if($('ms'))$('ms').onclick=function(){act(it,'missing',$('mn').value.trim())};
+ $('ma').onclick=function(){
+  var by=who();if(!by)return;
+  var d=$('md').value;
+  if(!d){note('Choose the date it was done.');return}
+  var button=$('ma'),file=$('mpdf').files[0];
+  if(file&&(file.type!=='application/pdf'&&!/\.pdf$/i.test(file.name))){note('Select a PDF file.');return}
+  if(file&&file.size>4*1024*1024){note('PDF must be 4 MB or less.');return}
+  var fields=[it.id,'Maintenance',d,'',$('mt').value.trim(),by];
+  var send=function(attachment){
+   button.disabled=true;note('Saving record'+(attachment?' and PDF':'')+'…',true);
+   call('api_addMaint',fields.concat([attachment]),function(rows){
+    button.disabled=false;M[it.id]={rows:rows,at:Date.now()};delete H[it.id];sel={};esel={};
+    note('Saved successfully — Maintenance record added.',false,'success');
+    if(curId===it.id){$('mt').value='';$('mpdf').value='';drawMaint(rows);hist(it.id)}
+    refresh();
+   });
+  };
+  if(!file){send(null);return}
+  var reader=new FileReader();
+  reader.onload=function(){send({name:file.name,data:String(reader.result).split(',')[1]||''})};
+  reader.onerror=function(){note('Could not read the PDF.');};
+  reader.readAsDataURL(file);
+ };
+ hist(it.id);maint(it.id);
+}
+
+var stream=null,raf=0;
+function stopCam(){cancelAnimationFrame(raf);if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null}$('camwrap').classList.add('hide')}
+function startCam(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){note('Camera isn’t available here. Scan the label with your phone’s camera app instead, or type the ID.');return}
+ navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}).then(function(s){
+  stream=s;var v=$('vid');v.srcObject=s;v.play();$('camwrap').classList.remove('hide');
+  var c=$('cv'),x=c.getContext('2d',{willReadFrequently:true});
+  (function tick(){
+   if(!stream)return;
+   if(v.readyState===v.HAVE_ENOUGH_DATA){c.width=v.videoWidth;c.height=v.videoHeight;x.drawImage(v,0,0);
+    var d=x.getImageData(0,0,c.width,c.height),q=jsQR(d.data,d.width,d.height);
+    if(q&&find(q.data)){$('code').value=q.data;stopCam();lookup();return}}
+   raf=requestAnimationFrame(tick)})();
+ }).catch(function(){note('Camera is blocked here. Scan the label with your phone’s camera app instead, or type the ID.')});
+}
+
+var lsel={},ltf='all';
+
+function labels() {
+  var sig = S.types.map(function(t) {
+    return t.code + '|' + t.name;
+  }).join(';');
+
+  var sl = $('ltf');
+
+  if (sl.dataset.sig !== sig) {
+    var o = '<option value="all">All types</option>';
+
+    S.types.forEach(function(t) {
+      o += '<option value="' + esc(t.code) + '">' +
+           esc(t.name) + '</option>';
+    });
+
+    sl.innerHTML = o;
+    sl.dataset.sig = sig;
+  }
+
+  sl.value = ltf;
+
+  if (sl.value !== ltf) {
+    ltf = 'all';
+    sl.value = 'all';
+  }
+
+  var h = '';
+
+  S.items
+    .filter(function(i) {
+      return ltf === 'all' || i.type === ltf;
+    })
+    .forEach(function(i) {
+      h += '<div class="lb' +
+           (lsel[i.id] ? '' : ' off') +
+           '" data-lb="' + esc(i.id) + '">' +
+           qr(i.id) +
+           '<span class="lb-id">' + esc(i.id) + '</span>' +
+           '<span class="lb-name">' + esc(tname(i.type)) + '</span>' +
+           '</div>';
+    });
+
+  $('lbgrid').innerHTML = h ||
+    '<div class="card">No items to show.</div>';
+
+  lcount();
+}
+
+function lcount(){
+ var n=S.items.filter(function(i){return lsel[i.id]}).length;
+ $('lcount').textContent=n?n+' selected. Only these will print.':'Tap labels to choose which ones to print.';
+ $('lprint').disabled=!n;
+ $('lprint').textContent=n?'Print selected ('+n+')':'Print selected';
+}
+$('lbgrid').onclick=function(e){
+ var t=up(e.target,this,function(x){return x.dataset&&x.dataset.lb});
+ if(!t)return;
+ var id=t.dataset.lb;
+ if(lsel[id]){delete lsel[id];t.classList.add('off')}else{lsel[id]=1;t.classList.remove('off')}
+ lcount();
+};
+$('ltf').onchange=function(){ltf=this.value;labels()};
+$('lall').onclick=function(){S.items.forEach(function(i){if(ltf==='all'||i.type===ltf)lsel[i.id]=1});labels()};
+$('linv').onclick=function(){
+ var ids=Object.keys(sel);
+ if(!ids.length){note('Tick items in the Inventory tab first.');return}
+ ids.forEach(function(id){lsel[id]=1});labels();
+};
+$('lclr').onclick=function(){lsel={};labels()};
+$('lprint').onclick=function(){try{window.print()}catch(e){}};
+function logCategory(action){
+ var a=String(action).toLowerCase();
+ if(a.indexOf('check out')>=0||a.indexOf('found at site')>=0)return 'checkout';
+ if(a.indexOf('check in')>=0||a.indexOf('back in')>=0)return 'checkin';
+ if(a.indexOf('book')>=0)return 'book';
+ if(a.indexOf('maintenance')>=0||a.indexOf('calibration')>=0)return 'maintenance';
+ return 'other';
+}
+function log(){
+ var terms=logSearch.toLowerCase().split(/\s+/).filter(Boolean);
+ var filtered=S.log.filter(function(l){
+  if(logAction!=='all'&&logCategory(l.a)!==logAction)return false;
+  var hay=[l.t,l.id,l.a,l.s,l.by].join(' ').toLowerCase();
+  return terms.every(function(term){return hay.indexOf(term)>=0});
+ });
+ var n=filtered.length,pages=Math.max(1,Math.ceil(n/logN));
+ if(logP>=pages)logP=pages-1;
+ if(logP<0)logP=0;
+ var a=logP*logN,rows=filtered.slice(a,a+logN),h='';
+ rows.forEach(function(l){h+='<tr><td>'+esc(l.t)+'</td><td>'+esc(l.id)+'</td><td>'+esc(l.a)+'</td><td>'+esc(l.s)+'</td><td>'+esc(l.by)+'</td></tr>'});
+ $('logb').innerHTML=h||'<tr><td colspan="5" class="sub">No matching activity.</td></tr>';
+ $('lginfo').textContent=n?'Showing '+(a+1)+' to '+(a+rows.length)+' of '+n+' matching entries (latest 100 loaded).':'No matching entries in the latest 100.';
+ $('lpn').disabled=logP===0;
+ $('lpo').disabled=logP>=pages-1;
+ Array.prototype.forEach.call(document.querySelectorAll('[data-ln]'),function(b){b.className='b'+(+b.dataset.ln===logN?' p':'')});
+}
+$('logsearch').oninput=function(){logSearch=this.value;logP=0;log()};
+$('logaction').onchange=function(){logAction=this.value;logP=0;log()};
+$('logclear').onclick=function(){logSearch='';logAction='all';logP=0;$('logsearch').value='';$('logaction').value='all';log()};
+$('v-log').onclick=function(e){
+ var b=up(e.target,this,function(x){return x.dataset&&x.dataset.ln});
+ if(b){logN=+b.dataset.ln;logP=0;log();return}
+ if(e.target.id==='lpn'){logP--;log()}
+ else if(e.target.id==='lpo'){logP++;log()}
+};
+
+function setup() {
+  var a = document.activeElement;
+
+  if (inField(a) && $('v-set').contains(a)) return;
+
+  var h = '';
+
+  S.types.forEach(function(t) {
+    var n = S.items.filter(function(i) {
+      return i.type === t.code;
+    }).length;
+
+    h += '<div class="row" style="margin-bottom:6px">' +
+         '<b style="min-width:70px">' + esc(t.code) + '</b>' +
+         '<input data-c="' + esc(t.code) +
+         '" value="' + esc(t.name) +
+         '" style="flex:1;min-width:140px">' +
+         '<span class="sub" style="margin:0;min-width:60px">' +
+         n + ' units</span>' +
+         '<input type="number" min="1" max="50" value="1" data-n="' +
+         esc(t.code) +
+         '" style="width:70px" title="How many units to add">' +
+         '<button class="b" data-add="' + esc(t.code) +
+         '">Add units</button>' +
+         '<button class="b d" data-deltype="' + esc(t.code) +
+         '">Remove type</button></div>';
+  });
+
+  $('types').innerHTML = h;
+
+  var mh = '';
+  S.types.forEach(function(t) {
+    var own = S.items.filter(function(i) { return i.type === t.code && i.mi; }).length, sp = splitEvery(t.mi || 0);
+    mh += '<div class="row" style="margin-bottom:6px"><b style="min-width:70px">' + esc(t.code) + '</b>' +
+          '<span style="flex:1;min-width:140px">' + esc(t.name) + '<br><span class="sub" style="margin:0">' +
+          (t.mi ? 'Every ' + esc(fmtEvery(t.mi)) : 'No interval') + (own ? ' · ' + plural(own, 'item') + ' with their own' : '') + '</span></span>' +
+          '<span class="sub" style="margin:0">Every</span>' +
+          '<input type="number" min="1" max="3650" data-mn="' + esc(t.code) + '" value="' + esc(sp.n) + '" placeholder="–" style="width:80px">' +
+          unitSel('mu_' + t.code, sp.u, ' data-mu="' + esc(t.code) + '"') +
+          '<button class="b p" data-mapply="' + esc(t.code) + '">Apply to type</button>' +
+          '<button class="b" data-mclear="' + esc(t.code) + '"' + (t.mi ? '' : ' disabled') + '>Clear</button></div>';
+  });
+  $('mtypes').innerHTML = mh || '<span class="sub">No types yet.</span>';
+
+  var ro = $('rto');
+  var pv = ro.value;
+
+  ro.innerHTML = S.types.map(function(t) {
+    return '<option value="' + esc(t.code) + '">' +
+           esc(t.code) + ' · ' + esc(t.name) +
+           '</option>';
+  }).join('');
+
+  if (pv) ro.value = pv;
+
+  var sh = '';
+
+  S.sites.forEach(function(s) {
+    sh += '<div class="row" style="margin-bottom:6px">' +
+          '<span style="flex:1">' + esc(s) + '</span>' +
+          '<button class="b" data-rm="' + esc(s) +
+          '">Remove</button></div>';
+  });
+
+  $('sitelist').innerHTML = sh;
+}
+
+$('openScan').onclick=function(){go('scan')};
+$('openLabels').onclick=function(){go('labels')};
+$('v-set').onclick=function(e){
+ var t=e.target;
+ if(t.dataset&&(t.dataset.mapply||t.dataset.mclear)){
+  var mc=t.dataset.mapply||t.dataset.mclear,clr=!!t.dataset.mclear,days=0,mrow=t.parentNode;
+  if(!clr){
+   var mn=parseInt(mrow.querySelector('[data-mn]').value,10);
+   if(!mn||mn<1){note('Enter how often (a number).');return}
+   days=mn*mult(mrow.querySelector('[data-mu]').value);
+   if(days>3650){note('The longest interval is 10 years.');return}
+  }
+  var ov=$('movr').checked,own=S.items.filter(function(i){return i.type===mc&&i.mi}).length;
+  if(ov&&own&&armedM!==mc+(clr?'-':'+')){
+   armedM=mc+(clr?'-':'+');t.textContent='Tap again: replaces '+plural(own,'individual setting');
+   setTimeout(function(){if(armedM===mc+(clr?'-':'+')){armedM='';setup()}},8000);return}
+  armedM='';var mby=who();if(!mby)return;
+  save('api_setTypeInterval',[mc,days,ov,mby],(clr?'Maintenance interval cleared for ':'Maintenance every '+fmtEvery(days)+' set for ')+mc+(ov&&own?'. Individual settings replaced.':(own&&!clr?'. Items with their own interval kept it.':'.')));
+ }
+ else if(t.dataset&&t.dataset.deltype){
+  var code=t.dataset.deltype;
+  if(armedDeleteType!==code){armedDeleteType=code;t.textContent='Tap again to delete type';setTimeout(function(){if(armedDeleteType===code){armedDeleteType='';setup()}},8000);return}
+  armedDeleteType='';var by=who();if(!by)return;
+  save('api_deleteType',[code,by],'Type '+code+' and its inventory records permanently deleted. Activity and maintenance history retained.');
+ }
+ else if(t.dataset&&t.dataset.add){
+  var inp=t.parentNode.querySelector('input[data-n]'),x=parseInt(inp.value,10);
+  if(!x||x<1||x>50){note('Enter a number of units from 1 to 50.');inp.focus();return}
+  save('api_addUnits',[t.dataset.add,x,$('who').value.trim()],plural(x,'unit')+' added. Print the new labels from the Labels tab.');
+ }
+ else if(t.dataset&&t.dataset.rm)save('api_sites',['remove',t.dataset.rm],'Site removed.');
+};
+$('ss').onclick=function(){
+ var names={};Array.prototype.forEach.call($('types').querySelectorAll('input[data-c]'),function(e){names[e.dataset.c]=e.value});
+ save('api_config',[names,null],'Names saved.');
+};
+$('rtb').onclick=function(){
+ var o=$('rto').value,n=$('rtn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,''),b=this;
+ if(!o){note('There are no types yet.');return}
+ if(!/^[A-Z][A-Z0-9]{0,11}$/.test(n)){note('The new code must start with a letter and use only letters and numbers (up to 12).');$('rtn').focus();return}
+ if(n===o){note('That is already its code.');return}
+ if(armedRC!==o+'>'+n){
+  armedRC=o+'>'+n;b.textContent='Tap again to confirm';
+  clearTimeout(armRCT);armRCT=setTimeout(function(){armedRC='';b.textContent='Change code'},8000);
+  return}
+ clearTimeout(armRCT);armedRC='';b.textContent='Change code';
+ var by=who();if(!by)return;
+ save('api_renameType',[o,n,by],'Code changed to '+n+'. Reprint the labels for this type from the Labels tab.',function(){$('rtn').value=''});
+};
+$('at').onclick=function(){
+ var c=$('nc').value.trim(),n=$('nn').value.trim(),u=$('nu').value;
+ if(!c){note('Enter a code for the new type.');$('nc').focus();return}
+ save('api_addType',[c,n,u],'Type added. Print its labels from the Labels tab.',function(){$('nc').value='';$('nn').value='';$('nu').value='4'});
+};
+$('as').onclick=function(){
+ var n=$('ns').value.trim();
+ if(!n){note('Enter a site name.');$('ns').focus();return}
+ save('api_sites',['add',n],'Site added.',function(){$('ns').value=''});
+};
+
+$('go').onclick=lookup;$('code').onkeydown=function(e){if(e.key==='Enter')lookup()};
+$('code').oninput=function(){if($('code').value.trim())lookup();else{curId='';$('res').innerHTML=''}};
+$('cam').onclick=startCam;$('rf5').onclick=function(){note('Refreshing…',true,'working');refresh(true)};
+$('csv').onclick=function(){
+ note('Building the CSV…',true);
+ call('api_inventoryCsv',[],function(txt){
+  var t=$('csvt');t.value=txt;t.classList.remove('hide');t.select();note('CSV ready. Copy it from the box.')})};
+
+function start(){
+ $('gate').classList.add('hide');$('app').classList.remove('hide');
+ try{$('who').value=localStorage.getItem('gear-name')||''}catch(x){}
+ show();note('Loading inventory…',true,'working');refresh();
+ if(!started){started=true;setInterval(function(){if(!document.hidden&&!busy&&cur!=='set'&&!inField(document.activeElement)&&!($('mpdf')&&$('mpdf').files.length))refresh()},20000)}
+}
+function gate(msg){$('app').classList.add('hide');$('gate').classList.remove('hide');$('gm').textContent=msg||'Enter the PIN to continue.';if(msg){$('gm').style.color='var(--danger,#b42318)';$('pn').setAttribute('aria-invalid','true')}else{$('gm').style.color='';$('pn').removeAttribute('aria-invalid')}setTimeout(function(){$('pn').focus()},0)}
+function submitPin(){pin=$('pn').value;try{sessionStorage.setItem('gpin',pin)}catch(x){}$('pn').value='';start()}
+$('pg').onclick=submitPin;$('pn').onkeydown=function(e){if(e.key==='Enter')submitPin()};
+Backend.onWait=function(n){note('Waiting for another update to finish… (try '+n+')',true,'working')};
+function folderMsg(m){$('app').classList.add('hide');$('gate').classList.add('hide');$('folder').classList.remove('hide');$('fm').textContent=m}
+async function connected(h){
+ try{await Backend.connect(h)}catch(e){folderMsg('Could not open the workbook: '+((e&&e.message)||e));return}
+ $('folder').classList.add('hide');start()}
+$('fpick').onclick=async function(){
+ try{var h=await window.showDirectoryPicker({mode:'readwrite',id:'gear-inventory'});await Backend.saveHandle(h);await connected(h)}
+ catch(e){if(!e||e.name!=='AbortError')folderMsg('Could not open that folder: '+((e&&e.message)||e))}};
+$('fresume').onclick=async function(){
+ try{var h=await Backend.loadSaved();if(h&&(await h.requestPermission({mode:'readwrite'}))==='granted')await connected(h);else folderMsg('Permission was not given. Choose the folder again.')}
+ catch(e){folderMsg('Could not reconnect. Choose the folder again.')}};
+document.addEventListener('click',function(e){var t=e.target;if(t&&t.dataset&&t.dataset.pdf){e.preventDefault();Backend.openPdf(t.dataset.pdf)}});
+(function boot(){
+ if(!window.showDirectoryPicker){folderMsg('This page needs Microsoft Edge or Google Chrome on a laptop or desktop computer.');$('fpick').classList.add('hide');return}
+ Backend.loadSaved().then(function(h){
+  if(h){var b=$('fresume');b.textContent='Reconnect to “'+h.name+'”';b.classList.remove('hide')}
+  folderMsg('Choose the shared folder that holds the inventory workbook.')})
+})();
+</script>
+</body>
+</html>
